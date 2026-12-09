@@ -30,16 +30,20 @@ final class CaptionDrawer: @unchecked Sendable {
         return img
     }
 
-    private func line(_ event: CaptionEvent, size: CGFloat) -> CTLine {
+    /// `outline`: black stroke only (drawn first); otherwise the white/yellow letters (drawn on top).
+    private func line(_ event: CaptionEvent, size: CGFloat, outline: Bool = false) -> CTLine {
         let font = CTFontCreateWithName("HelveticaNeue-CondensedBlack" as CFString, size, nil)
         let text = NSMutableAttributedString()
         for (i, word) in event.words.enumerated() {
-            let attrs: [NSAttributedString.Key: Any] = [
+            var attrs: [NSAttributedString.Key: Any] = [
                 NSAttributedString.Key(kCTFontAttributeName as String): font,
                 NSAttributedString.Key(kCTForegroundColorAttributeName as String): i == event.active ? Self.yellow : Self.white,
-                NSAttributedString.Key(kCTStrokeColorAttributeName as String): Self.black,
-                NSAttributedString.Key(kCTStrokeWidthAttributeName as String): -14.0,
             ]
+            if outline {
+                // Stroke width is a percentage of the font size; positive means outline only.
+                attrs[NSAttributedString.Key(kCTStrokeColorAttributeName as String)] = Self.black
+                attrs[NSAttributedString.Key(kCTStrokeWidthAttributeName as String)] = 16.0
+            }
             text.append(NSAttributedString(string: (i > 0 ? " " : "") + word, attributes: attrs))
         }
         return CTLineCreateWithAttributedString(text)
@@ -59,9 +63,13 @@ final class CaptionDrawer: @unchecked Sendable {
         guard let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                                   space: CGColorSpace(name: CGColorSpace.sRGB)!,
                                   bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        let origin = CGPoint(x: (CGFloat(width) - bounds.width) / 2 - bounds.minX,
+                             y: (CGFloat(height) - bounds.height) / 2 - bounds.minY)
         ctx.setShadow(offset: CGSize(width: 0, height: -5), blur: 10, color: CGColor(red: 0, green: 0, blue: 0, alpha: 0.7))
-        ctx.textPosition = CGPoint(x: (CGFloat(width) - bounds.width) / 2 - bounds.minX,
-                                   y: (CGFloat(height) - bounds.height) / 2 - bounds.minY)
+        ctx.textPosition = origin
+        CTLineDraw(line(event, size: size, outline: true), ctx)
+        ctx.setShadow(offset: .zero, blur: 0, color: nil)
+        ctx.textPosition = origin
         CTLineDraw(ln, ctx)
         return ctx.makeImage()
     }
