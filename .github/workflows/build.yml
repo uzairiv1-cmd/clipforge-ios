@@ -13,7 +13,8 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15
+    # Intel Macs: GitHub's Apple Silicon Macs were often unavailable (capacity limits). Either works.
+    runs-on: macos-15-intel
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
