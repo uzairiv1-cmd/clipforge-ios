@@ -77,3 +77,44 @@ final class CoreTests: XCTestCase {
         XCTAssertNil(CaptionTimeline.index(in: ev, at: 100))
     }
 }
+
+final class LinkAndSubtitleTests: XCTestCase {
+    func testDropboxGetsRawDownload() throws {
+        let url = try LinkRules.downloadURL(for: "https://www.dropbox.com/scl/fi/abc/talk.mp4?rlkey=x&dl=0")
+        XCTAssertTrue(url.absoluteString.contains("dl=1"))
+        XCTAssertFalse(url.absoluteString.contains("dl=0"))
+        XCTAssertTrue(url.absoluteString.contains("rlkey=x"))
+    }
+
+    func testGoogleDriveBecomesDirect() throws {
+        let url = try LinkRules.downloadURL(for: "https://drive.google.com/file/d/1AbC_dEf/view?usp=sharing")
+        XCTAssertEqual(url.host, "drive.usercontent.google.com")
+        XCTAssertTrue(url.absoluteString.contains("id=1AbC_dEf"))
+    }
+
+    func testPlainLinkAndMissingScheme() throws {
+        XCTAssertEqual(try LinkRules.downloadURL(for: "  example.com/a/talk.mp4 ").absoluteString, "https://example.com/a/talk.mp4")
+        XCTAssertThrowsError(try LinkRules.downloadURL(for: "hello"))
+    }
+
+    func testStreamingSitesExplained() {
+        XCTAssertThrowsError(try LinkRules.downloadURL(for: "https://youtu.be/abc")) { error in
+            XCTAssertEqual(error as? LinkRules.Problem, .streamingSite("YouTube"))
+        }
+        XCTAssertThrowsError(try LinkRules.downloadURL(for: "https://m.youtube.com/watch?v=x"))
+        XCTAssertThrowsError(try LinkRules.downloadURL(for: "https://www.tiktok.com/@a/video/1"))
+    }
+
+    func testSrt() {
+        let words = [
+            Word(start: 10.0, end: 10.4, text: "Hello"), Word(start: 10.5, end: 10.9, text: "there."),
+            Word(start: 12.0, end: 12.5, text: "Second"), Word(start: 12.6, end: 13.0, text: "line"),
+        ]
+        let cues = Subtitles.cues(words: words, from: 10)
+        XCTAssertEqual(cues.map(\.text), ["Hello there.", "Second line"])
+        XCTAssertEqual(cues[0].start, 0, accuracy: 0.001)
+        let srt = Subtitles.srt(cues)
+        XCTAssertTrue(srt.hasPrefix("1\n00:00:00,000 --> 00:00:00,900\nHello there.\n"))
+        XCTAssertTrue(srt.contains("2\n00:00:02,000 --> 00:00:03,000\nSecond line"))
+    }
+}

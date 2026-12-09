@@ -53,6 +53,13 @@ struct ClipDetailView: View {
                         .controlSize(.large)
                         .disabled(busy)
 
+                        if let srt = clip.subtitles {
+                            ShareLink(item: store.url(project, srt)) {
+                                Label("Subtitles for this clip (.srt)", systemImage: "captions.bubble")
+                            }
+                            .font(.subheadline)
+                        }
+
                         Button {
                             UIPasteboard.general.string = clip.postCaption
                             status = "Caption copied. Paste it when you post."

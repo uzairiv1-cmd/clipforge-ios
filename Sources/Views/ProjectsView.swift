@@ -41,7 +41,7 @@ struct RootView: View {
             .sheet(isPresented: $showSettings) { SettingsView() }
         }
         .onAppear {
-            if let screen = Demo.screen, screen == "project" || screen == "clip", let first = store.projects.first {
+            if let screen = Demo.screen, ["project", "clip", "transcript"].contains(screen), let first = store.projects.first {
                 path = [first.id]
             }
             if Demo.screen == "new" { showNew = true }

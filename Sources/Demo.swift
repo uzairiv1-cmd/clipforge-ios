@@ -12,6 +12,12 @@ enum Demo {
         return arguments[i + 1]
     }
 
+    /// `-demo-link <url>`: also downloads a video through the link importer, as a test of it.
+    static var link: String? {
+        guard let i = arguments.firstIndex(of: "-demo-link"), i + 1 < arguments.count else { return nil }
+        return arguments[i + 1]
+    }
+
     @MainActor
     static func runIfRequested(store: ProjectStore) async {
         guard isOn, store.projects.isEmpty,
@@ -29,6 +35,22 @@ enum Demo {
             settings.useAI = false
             _ = try? store.create(videoAt: copy, name: name, settings: settings) { dir in
                 try FileManager.default.copyItem(at: transcript, to: dir.appendingPathComponent("transcript.json"))
+            }
+        }
+        if let link, let url = try? LinkRules.downloadURL(for: link) {
+            var settings = ProjectSettings()
+            settings.numClips = 1
+            settings.minLength = 10
+            settings.maxLength = 20
+            settings.mode = .fit
+            settings.useAI = false
+            do {
+                let file = try await LinkDownloader { _, _ in }.download(url)
+                _ = try store.create(videoAt: file, name: "Downloaded: " + LinkDownloader.name(for: url), settings: settings) { dir in
+                    try FileManager.default.copyItem(at: transcript, to: dir.appendingPathComponent("transcript.json"))
+                }
+            } catch {
+                print("DEMO LINK FAILED: \(error)")
             }
         }
     }

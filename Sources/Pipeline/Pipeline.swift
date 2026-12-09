@@ -44,6 +44,11 @@ struct Pipeline {
             try? FileManager.default.removeItem(at: audio)
             try JSONEncoder().encode(transcript).write(to: transcriptURL, options: .atomic)
         }
+        // Full-video transcript and subtitles, ready to share.
+        try? Subtitles.transcriptText(transcript).write(to: folder.appendingPathComponent("transcript.txt"), atomically: true, encoding: .utf8)
+        try? Subtitles.srt(Subtitles.cues(words: transcript.words))
+            .write(to: folder.appendingPathComponent("subtitles.srt"), atomically: true, encoding: .utf8)
+
         guard !transcript.segments.isEmpty else {
             throw NSError(domain: "ClipForge", code: 1, userInfo: [NSLocalizedDescriptionKey: "No speech was found in this video."])
         }
@@ -125,9 +130,12 @@ struct Pipeline {
             try await Renderer.render(source: source, start: c.start, end: c.end, cropOffsets: offsets,
                                       captions: captions, output: out)
             try? await Renderer.thumbnail(of: out, at: min(1.0, c.duration / 2), to: clipsDir.appendingPathComponent("\(name).jpg"))
+            try? Subtitles.srt(Subtitles.cues(words: words, from: c.start, to: c.end))
+                .write(to: clipsDir.appendingPathComponent("\(name).srt"), atomically: true, encoding: .utf8)
             clips.append(Clip(number: n + 1, start: c.start, end: c.end, title: c.title, hook: c.hook, reason: c.reason,
                               score: c.score, hashtags: c.hashtags, file: "clips/\(name).mp4", thumbnail: "clips/\(name).jpg",
-                              reframe: mode.label, text: words.map(\.text).joined(separator: " ")))
+                              reframe: mode.label, text: words.map(\.text).joined(separator: " "),
+                              subtitles: "clips/\(name).srt"))
         }
         return Result(clips: clips, method: method, duration: duration)
     }

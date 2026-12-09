@@ -89,7 +89,9 @@ jobs:
       - name: Make clips from the test video in the simulator
         run: |
           xcrun simctl install "$UDID" build-sim/Build/Products/Release-iphonesimulator/ClipForge.app
-          xcrun simctl launch "$UDID" app.clipforge.ios -demo
+          # Also tests the link importer by downloading the test video from this repository.
+          xcrun simctl launch "$UDID" app.clipforge.ios -demo -demo-link \
+            "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_SHA}/Sources/Demo/demo.mp4"
           DATA=$(xcrun simctl get_app_container "$UDID" app.clipforge.ios data)
           echo "DATA=$DATA" >> "$GITHUB_ENV"
           for i in $(seq 1 120); do
@@ -106,7 +108,8 @@ jobs:
           for f in "$DATA"/Library/Application\ Support/Projects/*/project.json; do
             id=$(basename "$(dirname "$f")")
             cp "$f" "ci/clips/$id.json"
-            for c in "$(dirname "$f")"/clips/*.mp4; do [ -f "$c" ] && cp "$c" "ci/clips/$id-$(basename "$c")"; done
+            for c in "$(dirname "$f")"/clips/*.mp4 "$(dirname "$f")"/clips/*.srt; do [ -f "$c" ] && cp "$c" "ci/clips/$id-$(basename "$c")"; done
+            for t in transcript.txt subtitles.srt; do [ -f "$(dirname "$f")/$t" ] && cp "$(dirname "$f")/$t" "ci/clips/$id-$t"; done
           done
           ls -l ci/clips
 
@@ -114,7 +117,7 @@ jobs:
         run: |
           mkdir -p ci/shots
           n=1
-          for s in home project clip new settings; do
+          for s in home project clip transcript new settings; do
             xcrun simctl terminate "$UDID" app.clipforge.ios 2>/dev/null || true
             xcrun simctl launch "$UDID" app.clipforge.ios -demo -screen "$s"
             sleep 8

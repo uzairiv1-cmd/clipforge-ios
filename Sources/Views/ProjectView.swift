@@ -5,6 +5,7 @@ struct ProjectView: View {
     let projectID: UUID
     @State private var showRedo = false
     @State private var openClip: UUID?
+    @State private var showTranscript = false
 
     var body: some View {
         if let project = store.project(projectID) {
@@ -34,8 +35,10 @@ struct ProjectView: View {
             }
             .sheet(isPresented: $showRedo) { RedoSheet(project: project) }
             .navigationDestination(item: $openClip) { id in ClipDetailView(projectID: projectID, clipID: id) }
+            .navigationDestination(isPresented: $showTranscript) { TranscriptView(project: project) }
             .onAppear {
                 if Demo.screen == "clip", openClip == nil, let first = project.clips.first { openClip = first.id }
+                if Demo.screen == "transcript" { showTranscript = true }
             }
         } else {
             ContentUnavailableView("Project deleted", systemImage: "trash")
@@ -63,8 +66,17 @@ struct ProjectView: View {
             .padding()
             .background(Theme.panel, in: RoundedRectangle(cornerRadius: 14))
         case .done:
-            Text("\(p.clips.count) clips from a \(formatTime(p.duration)) video · picked by \(p.method ?? "offline scorer")")
-                .font(.footnote).foregroundStyle(Theme.muted)
+            VStack(alignment: .leading, spacing: 10) {
+                Text("\(p.clips.count) clips from a \(formatTime(p.duration)) video · picked by \(p.method ?? "offline scorer")")
+                    .font(.footnote).foregroundStyle(Theme.muted)
+                Button { showTranscript = true } label: {
+                    Label("Transcript and subtitles", systemImage: "text.quote")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(12)
+                        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 12))
+                }
+            }
         }
     }
 }

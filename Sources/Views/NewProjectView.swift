@@ -64,12 +64,23 @@ struct NewProjectView: View {
     @State private var duration: Double = 0
     @State private var loading = false
     @State private var error: String?
+    @State private var link = ""
+    @State private var downloadProgress: Double?
+    @State private var downloadedBytes: Int64 = 0
+    @State private var downloadTask: Task<Void, Never>?
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    if loading {
+                    if let downloadProgress {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Downloading… \(ByteCountFormatter.string(fromByteCount: downloadedBytes, countStyle: .file))")
+                                .foregroundStyle(Theme.muted)
+                            if downloadProgress >= 0 { ProgressView(value: downloadProgress) } else { ProgressView() }
+                            Button("Stop download", role: .destructive) { downloadTask?.cancel() }.font(.footnote)
+                        }
+                    } else if loading {
                         HStack { ProgressView(); Text("Loading video…").foregroundStyle(Theme.muted) }
                     } else if picked != nil {
                         VStack(alignment: .leading, spacing: 4) {
@@ -86,14 +97,33 @@ struct NewProjectView: View {
                 } footer: {
                     if let error { Text(error).foregroundStyle(.red) }
                 }
+                Section {
+                    HStack {
+                        TextField("Paste a video link", text: $link)
+                            .keyboardType(.URL)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .submitLabel(.go)
+                            .onSubmit { startDownload() }
+                        if link.isEmpty {
+                            Button("Paste") { link = UIPasteboard.general.string ?? "" }.font(.footnote)
+                        } else {
+                            Button("Download") { startDownload() }.bold().disabled(downloadProgress != nil)
+                        }
+                    }
+                } header: {
+                    Text("Or download from a link")
+                } footer: {
+                    Text("Works with links to video files: Dropbox, Google Drive (shared with anyone who has the link), and links ending in .mp4 or .mov. YouTube, TikTok and Instagram links can't be downloaded on iPhone.")
+                }
                 SettingsForm(settings: $settings)
             }
             .navigationTitle("New project")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { cleanup(); dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { downloadTask?.cancel(); cleanup(); dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Make clips") { create() }.bold().disabled(picked == nil || loading)
+                    Button("Make clips") { create() }.bold().disabled(picked == nil || loading || downloadProgress != nil)
                 }
             }
             .onChange(of: photoItem) { _, item in
@@ -102,6 +132,41 @@ struct NewProjectView: View {
             }
             .fileImporter(isPresented: $showFiles, allowedContentTypes: [.movie, .video, .mpeg4Movie, .quickTimeMovie]) { result in
                 Task { await loadFromFiles(result) }
+            }
+        }
+    }
+
+    private func startDownload() {
+        guard downloadProgress == nil else { return }
+        error = nil
+        let url: URL
+        do {
+            url = try LinkRules.downloadURL(for: link)
+        } catch {
+            self.error = error.localizedDescription
+            return
+        }
+        downloadProgress = -1
+        downloadedBytes = 0
+        downloadTask = Task {
+            let downloader = LinkDownloader { fraction, bytes in
+                Task { @MainActor in
+                    downloadProgress = fraction
+                    downloadedBytes = bytes
+                }
+            }
+            do {
+                let file = try await downloader.download(url)
+                downloadProgress = nil
+                await use(file, name: LinkDownloader.name(for: url))
+                if picked != nil { link = "" }
+            } catch is CancellationError {
+                downloadProgress = nil
+            } catch let e as URLError where e.code == .cancelled {
+                downloadProgress = nil
+            } catch {
+                downloadProgress = nil
+                self.error = "Couldn't download: \(error.localizedDescription)"
             }
         }
     }
@@ -138,7 +203,7 @@ struct NewProjectView: View {
         let seconds = (try? await asset.load(.duration).seconds) ?? 0
         let hasVideo = ((try? await asset.loadTracks(withMediaType: .video)) ?? []).isEmpty == false
         guard hasVideo, seconds > 0 else {
-            error = "That file isn't a video iOS can play."
+            error = "That file isn't a video iOS can play. If it came from a link, make sure the link points to the video file itself."
             try? FileManager.default.removeItem(at: url)
             return
         }

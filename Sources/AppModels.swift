@@ -30,6 +30,7 @@ struct Clip: Codable, Hashable, Identifiable {
     var reframe: String
     var text: String
     var youtubeURL: String?
+    var subtitles: String?    // .srt, relative to the project folder
 
     var duration: Double { end - start }
 
