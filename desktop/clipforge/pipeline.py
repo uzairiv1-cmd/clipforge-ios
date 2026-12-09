@@ -118,6 +118,6 @@ def run(source: str, work_dir: Path, opts: Options, progress: Progress | None = 
     manifest = {"source": source, "video": info.__dict__, "method": method, "clips": results,
                 "transcript": "transcript.txt", "subtitles": "subtitles.srt",
                 "device": transcript.get("device")}
-    (work_dir / "clips.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False))
+    (work_dir / "clips.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
     p("Done", 1.0)
     return manifest

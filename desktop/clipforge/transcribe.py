@@ -6,6 +6,7 @@ import json
 import logging
 import os
 import site
+import subprocess
 import sys
 from pathlib import Path
 from typing import Callable
@@ -68,7 +69,7 @@ def _transcribe(audio: Path, model_size: str, language: str | None, device: str,
 
     model = WhisperModel(model_size, device=device, compute_type=compute)
     segments_iter, info = model.transcribe(
-        str(audio), language=language, word_timestamps=True, vad_filter=True,
+        read_samples(audio), language=language, word_timestamps=True, vad_filter=True,
     )
     segments: list[Segment] = []
     for seg in segments_iter:
@@ -83,12 +84,24 @@ def _transcribe(audio: Path, model_size: str, language: str | None, device: str,
     return {"language": info.language, "duration": info.duration, "segments": segments}
 
 
+def read_samples(audio: Path):
+    """16 kHz mono float samples decoded by ffmpeg. Handing Whisper the samples (instead of a file name)
+    avoids its PyAV decoder, whose options change between PyAV releases."""
+    import numpy as np
+
+    raw = subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", str(audio), "-f", "f32le", "-ac", "1", "-ar", "16000", "-"],
+        check=True, capture_output=True,
+    ).stdout
+    return np.frombuffer(raw, dtype=np.float32).copy()
+
+
 def load(path: Path) -> dict:
-    return json.loads(Path(path).read_text())
+    return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
 def save(transcript: dict, path: Path) -> None:
-    Path(path).write_text(json.dumps(transcript, ensure_ascii=False, indent=1))
+    Path(path).write_text(json.dumps(transcript, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
 def all_words(transcript: dict) -> list[Word]:

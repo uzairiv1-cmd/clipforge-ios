@@ -99,7 +99,7 @@ def _publish(argv: list[str]) -> None:
 
     target = Path(a.target)
     if target.is_dir():
-        manifest = json.loads((target / "clips.json").read_text())
+        manifest = json.loads((target / "clips.json").read_text(encoding="utf-8"))
         items = [(i + 1, c, target / c["file"]) for i, c in enumerate(manifest["clips"])]
         if a.clip:
             items = [it for it in items if it[0] in a.clip]

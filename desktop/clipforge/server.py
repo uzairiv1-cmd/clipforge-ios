@@ -37,12 +37,12 @@ lock = threading.Lock()
 
 
 def _save(job: dict) -> None:
-    (JOBS_DIR / job["id"] / "job.json").write_text(json.dumps(job, indent=1))
+    (JOBS_DIR / job["id"] / "job.json").write_text(json.dumps(job, indent=1), encoding="utf-8")
 
 
 def _load_existing() -> None:
     for jf in JOBS_DIR.glob("*/job.json"):
-        job = json.loads(jf.read_text())
+        job = json.loads(jf.read_text(encoding="utf-8"))
         if job["status"] in ("queued", "running"):
             job["status"], job["error"] = "error", "Server restarted while processing."
         for rec in job.get("publishes", []):

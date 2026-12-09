@@ -40,13 +40,13 @@ def _token_path(platform: str) -> Path:
 def _save_token(platform: str, data: dict) -> None:
     TOKENS.mkdir(parents=True, exist_ok=True)
     p = _token_path(platform)
-    p.write_text(json.dumps(data, indent=1))
+    p.write_text(json.dumps(data, indent=1), encoding="utf-8")
     p.chmod(0o600)
 
 
 def _load_token(platform: str) -> dict | None:
     p = _token_path(platform)
-    return json.loads(p.read_text()) if p.exists() else None
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
 
 
 def disconnect(platform: str) -> None:
