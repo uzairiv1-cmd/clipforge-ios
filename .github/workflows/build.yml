@@ -5,7 +5,8 @@ name: Build
 # publishes the build log, screenshots and the rendered clips on the `ci` branch.
 on:
   push:
-    branches-ignore: [ci]
+    branches-ignore: [ci, ci-desktop]
+    paths-ignore: ["desktop/**", ".github/workflows/desktop.yml"]
   workflow_dispatch:
 
 permissions:

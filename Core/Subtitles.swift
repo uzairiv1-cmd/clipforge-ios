@@ -8,17 +8,28 @@ public enum Subtitles {
         public var text: String
     }
 
-    /// Readable cues: split at sentence ends, pauses, about 42 characters or 5 seconds.
-    /// Times are made relative to `from`.
+    /// Breaks a long cue into two balanced lines at a space.
+    static func twoLines(_ text: String, line: Int = 42) -> String {
+        guard text.count > line else { return text }
+        let chars = Array(text)
+        let spaces = chars.indices.filter { chars[$0] == " " }
+        guard let mid = spaces.min(by: { abs(Double($0) - Double(chars.count) / 2) < abs(Double($1) - Double(chars.count) / 2) }) else {
+            return text
+        }
+        return String(chars[..<mid]) + "\n" + String(chars[(mid + 1)...])
+    }
+
+    /// Readable cues (up to two lines of about 42 characters): split at sentence ends, pauses,
+    /// length or 6 seconds. Times are made relative to `from`.
     public static func cues(words: [Word], from: Double = 0, to: Double = .infinity,
-                            maxChars: Int = 42, maxDuration: Double = 5) -> [Cue] {
+                            maxChars: Int = 84, maxDuration: Double = 6) -> [Cue] {
         let inRange = words.filter { $0.end > from && $0.start < to }
         var cues: [Cue] = []
         var cur: [Word] = []
         func flush() {
             guard let first = cur.first, let last = cur.last else { return }
             cues.append(Cue(start: max(0, first.start - from), end: min(to, last.end) - from,
-                            text: cur.map(\.text).joined(separator: " ")))
+                            text: twoLines(cur.map(\.text).joined(separator: " "))))
             cur = []
         }
         for w in inRange {

@@ -1,0 +1,89 @@
+name: Desktop (Windows)
+
+# Tests the Windows desktop version on a fresh Windows machine: runs the same setup as
+# "Start ClipForge.bat", makes a talking test video with Windows' built-in voice, and turns it into
+# captioned clips with subtitles. Results go on the ci-desktop branch.
+on:
+  push:
+    branches-ignore: [ci, ci-desktop]
+    paths: ["desktop/**", ".github/workflows/desktop.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install ffmpeg (on a user's PC, setup.ps1 does this with winget)
+        run: choco install ffmpeg -y --no-progress
+
+      - name: Run the setup from Start ClipForge.bat
+        run: |
+          New-Item -ItemType Directory -Force ../ci | Out-Null
+          powershell -NoProfile -ExecutionPolicy Bypass -File setup.ps1 -NoLaunch -NoGpu -NoShortcut *>&1 | Tee-Object ../ci/setup.log
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Make a talking test video with Windows' voice
+        run: |
+          Add-Type -AssemblyName System.Speech
+          $text = @"
+          Why do most startups fail in their first year? The truth is nobody tells you about cash flow.
+          I lost a million dollars on my first company, and here is the biggest mistake I see founders make.
+          They hire too fast and they burn money on things that do not matter. So what should you actually do instead?
+          Stay small until it really hurts. That is the secret nobody talks about.
+          Let me tell you a crazy story. We almost went bankrupt twice in the same year.
+          The first time, our biggest customer paid three months late. The second time, we signed an office lease we could not afford.
+          Here is what saved us. We cut every cost that did not bring in a customer, and we talked to every user, every single week.
+          Honestly, that was the best decision we ever made. If you remember one thing from this video, remember this.
+          Your runway is your life. Protect it like your life depends on it, because your company's life does.
+          "@
+          $s = New-Object System.Speech.Synthesis.SpeechSynthesizer
+          $s.Rate = 0
+          $s.SetOutputToWaveFile("$PWD\speech.wav")
+          $s.Speak($text)
+          $s.Dispose()
+          ffmpeg -v error -y -f lavfi -i "testsrc2=size=1280x720:rate=30" -i speech.wav -shortest -c:v libx264 -preset ultrafast -c:a aac talk.mp4
+          ffprobe -v error -show_entries format=duration -of csv=p=0 talk.mp4 | Tee-Object ../ci/video-duration.txt
+
+      - name: Turn it into clips (transcribe, pick, reframe, caption, subtitles)
+        run: |
+          .venv\Scripts\python.exe -m clipforge talk.mp4 -o out -n 2 --min 10 --max 30 --whisper base --engine heuristic *>&1 | Tee-Object ../ci/run.log
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          New-Item -ItemType Directory -Force ../ci/out | Out-Null
+          Copy-Item out/clips.json, out/transcript.txt, out/subtitles.srt ../ci/out/
+          Copy-Item out/clips/*.mp4, out/clips/*.srt ../ci/out/
+
+      - name: Start the web app and check it answers
+        run: |
+          $p = Start-Process -FilePath .venv\Scripts\python.exe -ArgumentList "-m","clipforge","serve","--port","8123" -PassThru -NoNewWindow
+          Start-Sleep 12
+          (Invoke-WebRequest http://127.0.0.1:8123/api/ai-status -UseBasicParsing).Content | Tee-Object ../ci/ai-status.json
+          $code = (Invoke-WebRequest http://127.0.0.1:8123/ -UseBasicParsing).StatusCode
+          "home page: $code" | Tee-Object ../ci/web.txt
+          Stop-Process -Id $p.Id
+
+      - name: Check the YouTube downloader can read a video (information only)
+        continue-on-error: true
+        run: |
+          .venv\Scripts\yt-dlp.exe --simulate --print "%(title)s | %(duration)s s" "https://www.youtube.com/watch?v=aqz-KE-bpKQ" *>&1 | Tee-Object ../ci/youtube.txt
+
+      - name: Publish the results on the ci-desktop branch
+        if: always()
+        working-directory: ci
+        run: |
+          "${{ job.status }} ${{ github.sha }}" | Out-File status.txt -Encoding ascii
+          git init -q -b ci-desktop
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -qm "Desktop results for ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-desktop

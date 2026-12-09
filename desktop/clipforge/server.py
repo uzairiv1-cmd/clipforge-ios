@@ -1,0 +1,282 @@
+"""Local web app: upload a video or paste a link, watch progress, download clips."""
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import threading
+import time
+import traceback
+import uuid
+from pathlib import Path
+from queue import Queue
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile  # noqa: E402
+from fastapi.responses import FileResponse, RedirectResponse  # noqa: E402
+from fastapi.staticfiles import StaticFiles  # noqa: E402
+from pydantic import BaseModel  # noqa: E402
+
+from . import publish as pub  # noqa: E402
+from .pipeline import Options, run  # noqa: E402
+from .selector import ENGINES, claude_configured, ollama_status  # noqa: E402
+from .transcribe import gpu_available  # noqa: E402
+
+DATA = pub.WORKSPACE
+JOBS_DIR = DATA / "jobs"
+JOBS_DIR.mkdir(parents=True, exist_ok=True)
+STATIC = Path(__file__).parent / "static"
+
+app = FastAPI(title="ClipForge")
+jobs: dict[str, dict] = {}
+queue: Queue = Queue()
+lock = threading.Lock()
+
+
+def _save(job: dict) -> None:
+    (JOBS_DIR / job["id"] / "job.json").write_text(json.dumps(job, indent=1))
+
+
+def _load_existing() -> None:
+    for jf in JOBS_DIR.glob("*/job.json"):
+        job = json.loads(jf.read_text())
+        if job["status"] in ("queued", "running"):
+            job["status"], job["error"] = "error", "Server restarted while processing."
+        for rec in job.get("publishes", []):
+            if rec["status"] in ("queued", "running"):
+                rec["status"], rec["message"] = "error", "Server restarted during upload."
+        jobs[job["id"]] = job
+
+
+def _worker() -> None:
+    while True:
+        job_id, source, opts = queue.get()
+        job = jobs[job_id]
+        job["status"] = "running"
+
+        def progress(msg: str, frac: float) -> None:
+            with lock:
+                job["message"], job["progress"] = msg, round(frac, 3)
+                job["log"].append(f"{time.strftime('%H:%M:%S')} {msg}")
+                job["log"] = job["log"][-200:]
+
+        try:
+            manifest = run(source, JOBS_DIR / job_id, opts, progress)
+            job.update(status="done", progress=1.0, message="Done", result=manifest)
+        except Exception as e:  # noqa: BLE001
+            job.update(status="error", error=str(e), trace=traceback.format_exc()[-3000:])
+        _save(job)
+
+
+_load_existing()
+threading.Thread(target=_worker, daemon=True).start()
+
+
+@app.post("/api/jobs")
+async def create_job(
+    url: str = Form(""),
+    file: UploadFile | None = File(None),
+    num_clips: int = Form(5),
+    min_len: float = Form(20),
+    max_len: float = Form(60),
+    mode: str = Form("auto"),
+    captions: bool = Form(True),
+    whisper_model: str = Form("small"),
+    instructions: str = Form(""),
+    engine: str = Form("auto"),
+):
+    if not url and not (file and file.filename):
+        raise HTTPException(400, "Provide a video URL or upload a file.")
+    if min_len >= max_len:
+        raise HTTPException(400, "Min length must be less than max length.")
+    job_id = uuid.uuid4().hex[:10]
+    jdir = JOBS_DIR / job_id
+    jdir.mkdir(parents=True)
+    if file and file.filename:
+        suffix = Path(file.filename).suffix.lower() or ".mp4"
+        if not re.fullmatch(r"\.[a-z0-9]{2,5}", suffix):
+            suffix = ".mp4"
+        source_path = jdir / f"source{suffix}"
+        with source_path.open("wb") as f:
+            shutil.copyfileobj(file.file, f, length=8 << 20)
+        source, label = str(source_path), file.filename
+    else:
+        source, label = url.strip(), url.strip()
+    opts = Options(num_clips=max(1, min(num_clips, 30)), min_len=min_len, max_len=max_len,
+                   mode=mode, captions=captions, whisper_model=whisper_model, instructions=instructions,
+                   engine=engine if engine in ENGINES else "auto")
+    job = {"id": job_id, "label": label, "status": "queued", "progress": 0.0, "message": "Queued",
+           "created": time.time(), "log": [], "result": None, "error": None}
+    jobs[job_id] = job
+    _save(job)
+    queue.put((job_id, source, opts))
+    return job
+
+
+@app.get("/api/jobs")
+def list_jobs():
+    return sorted(
+        ({k: j[k] for k in ("id", "label", "status", "progress", "message", "created")} for j in jobs.values()),
+        key=lambda j: j["created"], reverse=True,
+    )
+
+
+@app.get("/api/jobs/{job_id}")
+def get_job(job_id: str):
+    if job_id not in jobs:
+        raise HTTPException(404)
+    with lock:
+        return dict(jobs[job_id])
+
+
+@app.delete("/api/jobs/{job_id}")
+def delete_job(job_id: str):
+    job = jobs.get(job_id)
+    if not job:
+        raise HTTPException(404)
+    if job["status"] in ("queued", "running"):
+        raise HTTPException(409, "Job is still processing.")
+    shutil.rmtree(JOBS_DIR / job_id, ignore_errors=True)
+    del jobs[job_id]
+    return {"ok": True}
+
+
+@app.get("/files/{job_id}/{path:path}")
+def job_file(job_id: str, path: str):
+    base = (JOBS_DIR / job_id).resolve()
+    target = (base / path).resolve()
+    if base not in target.parents or not target.is_file():
+        raise HTTPException(404)
+    return FileResponse(target)
+
+
+# ------------------------------------------------------------ publishing ---
+
+publish_queue: Queue = Queue()
+
+
+class PublishBody(BaseModel):
+    platform: str
+    title: str
+    description: str = ""
+    hashtags: list[str] = []
+    privacy: str
+    tiktok_mode: str = "direct"
+    disable_comment: bool = False
+    disable_duet: bool = False
+    disable_stitch: bool = False
+    is_aigc: bool = False
+    consent: bool = False
+
+
+def _publish_worker() -> None:
+    while True:
+        job_id, record, req = publish_queue.get()
+        job = jobs[job_id]
+
+        def progress(msg: str) -> None:
+            with lock:
+                record["message"] = msg
+
+        record["status"] = "running"
+        try:
+            result = pub.publish(record["platform"], req, progress)
+            record.update(status="done", message=result.get("note") or "Published", result=result,
+                          url=result.get("url"))
+        except Exception as e:  # noqa: BLE001
+            record.update(status="error", message=str(e))
+        _save(job)
+
+
+threading.Thread(target=_publish_worker, daemon=True).start()
+
+
+@app.get("/api/ai-status")
+def ai_status():
+    return {"claude": claude_configured(), "local": ollama_status(), "gpu": gpu_available()}
+
+
+@app.get("/api/accounts")
+def get_accounts():
+    return pub.accounts() | {"public_url": pub.public_url()}
+
+
+@app.get("/api/accounts/tiktok/creator")
+def tiktok_creator():
+    try:
+        return pub.tiktok_creator_info()
+    except pub.PublishError as e:
+        raise HTTPException(400, str(e)) from e
+
+
+@app.get("/auth/{platform}/start")
+def auth_start(platform: str):
+    try:
+        url = pub.youtube_auth_url() if platform == "youtube" else pub.tiktok_auth_url() if platform == "tiktok" else None
+    except pub.PublishError as e:
+        raise HTTPException(400, str(e)) from e
+    if not url:
+        raise HTTPException(404)
+    return RedirectResponse(url)
+
+
+@app.get("/auth/{platform}/callback")
+def auth_callback(platform: str, request: Request, state: str = "", code: str = "", error: str = "",
+                  error_description: str = ""):
+    if error:
+        return RedirectResponse(f"/?auth_error={platform}:{error_description or error}")
+    try:
+        if platform == "youtube":
+            # Rebuild the URL on the public base so it matches the registered redirect URI.
+            pub.youtube_finish_auth(f"{pub.redirect_uri('youtube')}?{request.url.query}", state)
+        elif platform == "tiktok":
+            pub.tiktok_finish_auth(code, state)
+        else:
+            raise HTTPException(404)
+    except pub.PublishError as e:
+        return RedirectResponse(f"/?auth_error={platform}:{e}")
+    except Exception as e:  # noqa: BLE001
+        return RedirectResponse(f"/?auth_error={platform}:{type(e).__name__}: {e}")
+    return RedirectResponse(f"/?connected={platform}")
+
+
+@app.post("/auth/{platform}/disconnect")
+def auth_disconnect(platform: str):
+    if platform not in ("youtube", "tiktok"):
+        raise HTTPException(404)
+    pub.disconnect(platform)
+    return {"ok": True}
+
+
+@app.post("/api/jobs/{job_id}/clips/{index}/publish")
+def publish_clip(job_id: str, index: int, body: PublishBody):
+    job = jobs.get(job_id)
+    if not job or not job.get("result"):
+        raise HTTPException(404, "Project not found or not finished.")
+    clips = job["result"]["clips"]
+    if not 0 <= index < len(clips):
+        raise HTTPException(404, "Clip not found.")
+    if body.platform not in ("youtube", "tiktok"):
+        raise HTTPException(400, "Unknown platform.")
+    if body.platform == "tiktok" and body.tiktok_mode == "direct" and not body.consent:
+        raise HTTPException(400, "Agree to TikTok's Music Usage Confirmation to post.")
+    clip = clips[index]
+    req = pub.PostRequest(
+        video=JOBS_DIR / job_id / clip["file"], title=body.title, description=body.description,
+        hashtags=body.hashtags, privacy=body.privacy, tiktok_mode=body.tiktok_mode,
+        disable_comment=body.disable_comment, disable_duet=body.disable_duet,
+        disable_stitch=body.disable_stitch, is_aigc=body.is_aigc,
+    )
+    record = {"id": uuid.uuid4().hex[:8], "clip": index, "platform": body.platform, "status": "queued",
+              "message": "Queued", "created": time.time(), "url": None, "result": None}
+    with lock:
+        job.setdefault("publishes", []).append(record)
+    _save(job)
+    publish_queue.put((job_id, record, req))
+    return record
+
+
+app.mount("/", StaticFiles(directory=STATIC, html=True), name="static")

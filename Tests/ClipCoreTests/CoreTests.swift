@@ -117,4 +117,13 @@ final class LinkAndSubtitleTests: XCTestCase {
         XCTAssertTrue(srt.hasPrefix("1\n00:00:00,000 --> 00:00:00,900\nHello there.\n"))
         XCTAssertTrue(srt.contains("2\n00:00:02,000 --> 00:00:03,000\nSecond line"))
     }
+
+    func testLongCueBecomesTwoLines() {
+        let text = "Why do most startups fail in their first year of business?"
+        let wrapped = Subtitles.twoLines(text)
+        let lines = wrapped.split(separator: "\n")
+        XCTAssertEqual(lines.count, 2)
+        XCTAssertTrue(lines.allSatisfy { $0.count <= 42 })
+        XCTAssertEqual(wrapped.replacingOccurrences(of: "\n", with: " "), text)
+    }
 }

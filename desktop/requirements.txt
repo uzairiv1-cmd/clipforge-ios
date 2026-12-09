@@ -1,0 +1,12 @@
+anthropic>=0.70
+faster-whisper>=1.0
+yt-dlp[default]
+opencv-python-headless>=4.8,<5
+numpy
+fastapi
+uvicorn
+python-multipart
+google-api-python-client
+google-auth-oauthlib
+requests
+python-dotenv

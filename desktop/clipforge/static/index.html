@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClipForge</title>
+<style>
+  :root {
+    --bg: #0d0e12; --panel: #16181f; --panel-2: #1d2029; --line: #2a2e3a;
+    --text: #eceef3; --muted: #8b91a1; --accent: #ffd23f; --accent-ink: #1a1500;
+    --good: #3ddc97; --bad: #ff6b6b; --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { display: flex; align-items: center; gap: 12px; padding: 18px 28px; border-bottom: 1px solid var(--line); }
+  .logo { width: 30px; height: 30px; border-radius: 8px; background: var(--accent); display: grid; place-items: center;
+          color: var(--accent-ink); font-weight: 900; }
+  header h1 { font-size: 18px; margin: 0; letter-spacing: .2px; }
+  header span { color: var(--muted); font-size: 13px; }
+  main { display: grid; grid-template-columns: 360px 1fr; gap: 24px; padding: 24px 28px; max-width: 1500px; margin: 0 auto; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
+  h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 14px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 6px; }
+  input[type=text], input[type=number], select, textarea {
+    width: 100%; background: var(--panel-2); border: 1px solid var(--line); color: var(--text);
+    border-radius: 10px; padding: 10px 12px; font: inherit; }
+  textarea { resize: vertical; min-height: 64px; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .drop { border: 1.5px dashed var(--line); border-radius: 12px; padding: 18px; text-align: center; color: var(--muted);
+          cursor: pointer; transition: .15s; }
+  .drop.over, .drop:hover { border-color: var(--accent); color: var(--text); }
+  .drop strong { color: var(--text); }
+  .or { text-align: center; color: var(--muted); font-size: 12px; margin: 10px 0 0; }
+  .check { display: flex; align-items: center; gap: 8px; margin-top: 14px; color: var(--text); font-size: 14px; }
+  button.primary { width: 100%; margin-top: 18px; background: var(--accent); color: var(--accent-ink); border: 0;
+                   border-radius: 10px; padding: 12px; font-weight: 700; font-size: 15px; cursor: pointer; }
+  button.primary:disabled { opacity: .5; cursor: progress; }
+  .jobs { margin-top: 18px; }
+  .job { display: block; padding: 10px 12px; border-radius: 10px; cursor: pointer; border: 1px solid transparent; }
+  .job:hover { background: var(--panel-2); }
+  .job.active { border-color: var(--accent); background: var(--panel-2); }
+  .job .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
+  .job .s { font-size: 12px; color: var(--muted); }
+  .bar { height: 6px; background: var(--panel-2); border-radius: 99px; overflow: hidden; margin-top: 6px; }
+  .bar > i { display: block; height: 100%; background: var(--accent); transition: width .4s; }
+  .empty { color: var(--muted); text-align: center; padding: 80px 20px; }
+  .empty b { display: block; color: var(--text); font-size: 20px; margin-bottom: 6px; }
+  .status-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .status-head h3 { margin: 0; font-size: 18px; word-break: break-all; }
+  .pill { font-size: 12px; padding: 3px 10px; border-radius: 99px; background: var(--panel-2); color: var(--muted); }
+  .pill.done { color: var(--good); } .pill.error { color: var(--bad); }
+  pre.log { background: #0a0b0e; border: 1px solid var(--line); border-radius: 10px; padding: 10px; max-height: 180px;
+            overflow: auto; font-size: 12px; color: var(--muted); margin: 12px 0 0; white-space: pre-wrap; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 18px; margin-top: 20px; }
+  .clip { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden;
+          display: flex; flex-direction: column; }
+  .clip video { width: 100%; aspect-ratio: 9/16; background: #000; display: block; object-fit: contain; }
+  .clip .body { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+  .clip .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .score { font-weight: 800; font-size: 13px; padding: 2px 8px; border-radius: 6px; background: var(--accent); color: var(--accent-ink); }
+  .meta { font-size: 12px; color: var(--muted); }
+  .clip h4 { margin: 0; font-size: 15px; line-height: 1.3; }
+  .clip p { margin: 0; font-size: 13px; color: var(--muted); }
+  .tags { font-size: 12px; color: #9fb4ff; }
+  .clip details { font-size: 12px; color: var(--muted); }
+  .clip details summary { cursor: pointer; }
+  .actions { display: flex; gap: 8px; margin-top: auto; padding-top: 8px; }
+  .actions a, .actions button { flex: 1; text-align: center; text-decoration: none; font-size: 13px; padding: 8px;
+          border-radius: 8px; border: 1px solid var(--line); color: var(--text); background: var(--panel-2); cursor: pointer; font: inherit; }
+  .actions a.dl { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+  .acct { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .acct:first-of-type { border-top: 0; }
+  .acct .n { font-weight: 600; font-size: 14px; } .acct .d { font-size: 12px; color: var(--muted); }
+  .btn { font: inherit; font-size: 13px; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--line);
+         background: var(--panel-2); color: var(--text); cursor: pointer; text-decoration: none; white-space: nowrap; }
+  .btn.accent { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+  .pubs { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+  .pubs div { color: var(--muted); } .pubs .ok { color: var(--good); } .pubs .bad { color: var(--bad); }
+  .pubs a { color: var(--good); }
+  dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius);
+           padding: 22px; width: min(520px, 94vw); }
+  dialog::backdrop { background: rgba(0,0,0,.6); }
+  dialog h3 { margin: 0 0 6px; }
+  .seg { display: flex; gap: 6px; margin-top: 6px; }
+  .seg button { flex: 1; } .seg button.on { border-color: var(--accent); color: var(--accent); }
+  .note { font-size: 12px; color: var(--muted); margin-top: 10px; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--panel-2);
+           border: 1px solid var(--line); padding: 10px 16px; border-radius: 10px; font-size: 14px; }
+  .err { color: var(--bad); white-space: pre-wrap; font-size: 13px; margin-top: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">▶</div>
+  <h1>ClipForge</h1>
+  <span>Long video in, viral-ready shorts out</span>
+</header>
+
+<main>
+  <section>
+    <form class="card" id="form">
+      <h2>New project</h2>
+      <div class="drop" id="drop">
+        <strong>Drop a video here</strong><br><span id="fname">or click to choose a file</span>
+        <input type="file" id="file" accept="video/*" hidden>
+      </div>
+      <div class="or">— or paste a link —</div>
+      <input type="text" id="url" placeholder="Paste a YouTube link (or any video link)" style="margin-top:10px">
+
+      <div class="row">
+        <div><label for="n">Clips</label><input type="number" id="n" value="5" min="1" max="30"></div>
+        <div><label for="min">Min (s)</label><input type="number" id="min" value="20" min="5"></div>
+        <div><label for="max">Max (s)</label><input type="number" id="max" value="60" min="10"></div>
+      </div>
+
+      <label for="mode">Reframing</label>
+      <select id="mode">
+        <option value="auto">Auto (face tracking / blurred fit)</option>
+        <option value="face">Face tracking</option>
+        <option value="center">Center crop</option>
+        <option value="fit">Fit with blurred background</option>
+        <option value="original">Keep original aspect</option>
+      </select>
+
+      <label for="engine">Who picks the clips</label>
+      <select id="engine">
+        <option value="auto">Auto (best available)</option>
+        <option value="local">Local AI on this PC (free, private)</option>
+        <option value="claude">Claude (needs API key)</option>
+        <option value="heuristic">Built-in scorer (fastest)</option>
+      </select>
+      <div class="meta" id="aiStatus" style="margin-top:6px"></div>
+
+      <label for="whisper">Transcription quality</label>
+      <select id="whisper">
+        <option value="base">Fast (base)</option>
+        <option value="small" selected>Balanced (small)</option>
+        <option value="medium">Accurate (medium)</option>
+        <option value="large-v3">Best (large-v3)</option>
+      </select>
+
+      <label for="instr">What should the clips focus on? (optional)</label>
+      <textarea id="instr" placeholder="e.g. funny moments, money advice, hot takes"></textarea>
+
+      <label class="check"><input type="checkbox" id="captions" checked> Animated captions</label>
+      <button class="primary" id="go" type="submit">Generate clips</button>
+    </form>
+
+    <div class="card jobs">
+      <h2>Accounts</h2>
+      <div id="accounts"><div class="meta">Loading…</div></div>
+    </div>
+
+    <div class="card jobs">
+      <h2>Projects</h2>
+      <div id="jobs"><div class="meta">No projects yet.</div></div>
+    </div>
+  </section>
+
+  <section id="view">
+    <div class="empty"><b>Turn hours of footage into shorts</b>Upload a podcast, interview or stream and pick how many clips you want.</div>
+  </section>
+</main>
+
+<dialog id="pubDlg">
+  <form method="dialog" id="pubForm">
+    <h3>Publish clip</h3>
+    <div class="meta" id="pubWho"></div>
+    <div class="seg" id="pubPlat">
+      <button type="button" class="btn" data-p="youtube">YouTube Shorts</button>
+      <button type="button" class="btn" data-p="tiktok">TikTok</button>
+    </div>
+    <label for="pubTitle">Title</label>
+    <input type="text" id="pubTitle" maxlength="100">
+    <label for="pubDesc">Description</label>
+    <textarea id="pubDesc"></textarea>
+    <label for="pubTags">Hashtags</label>
+    <input type="text" id="pubTags" placeholder="#podcast #startup">
+    <div id="ttMode" hidden>
+      <label>How to post</label>
+      <div class="seg" id="ttModeSeg">
+        <button type="button" class="btn on" data-m="direct">Post now</button>
+        <button type="button" class="btn" data-m="draft">Send to TikTok drafts</button>
+      </div>
+    </div>
+    <div id="privWrap">
+      <label for="pubPrivacy">Who can view</label>
+      <select id="pubPrivacy"></select>
+    </div>
+    <div id="ttOpts" hidden>
+      <label class="check"><input type="checkbox" id="ttComment" checked> Allow comments</label>
+      <label class="check"><input type="checkbox" id="ttDuet" checked> Allow Duet</label>
+      <label class="check"><input type="checkbox" id="ttStitch" checked> Allow Stitch</label>
+      <label class="check"><input type="checkbox" id="ttConsent"> I agree to TikTok's&nbsp;<a href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" target="_blank" style="color:#9fb4ff">Music Usage Confirmation</a></label>
+      <div class="note">After posting, it may take a few minutes for the video to show up on your profile.</div>
+    </div>
+    <div class="actions" style="margin-top:18px">
+      <button type="button" class="btn" onclick="$('pubDlg').close()">Cancel</button>
+      <button type="button" class="btn accent" id="pubGo">Publish</button>
+    </div>
+    <div class="err" id="pubErr"></div>
+  </form>
+</dialog>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let current = null, pollTimer = null, lastJob = null, accts = {};
+
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+const ts = (t) => { const m = Math.floor(t / 60), s = (t % 60).toFixed(1).padStart(4, "0"); return `${m}:${s}`; };
+
+// File picking / drag-drop
+const drop = $("drop"), fileInput = $("file");
+drop.onclick = () => fileInput.click();
+fileInput.onchange = () => { $("fname").textContent = fileInput.files[0]?.name || "or click to choose a file"; };
+["dragover", "dragenter"].forEach((e) => drop.addEventListener(e, (ev) => { ev.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach((e) => drop.addEventListener(e, (ev) => { ev.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", (ev) => { if (ev.dataTransfer.files.length) { fileInput.files = ev.dataTransfer.files; fileInput.onchange(); } });
+
+$("form").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const fd = new FormData();
+  if (fileInput.files[0]) fd.append("file", fileInput.files[0]);
+  fd.append("url", $("url").value.trim());
+  fd.append("num_clips", $("n").value);
+  fd.append("min_len", $("min").value);
+  fd.append("max_len", $("max").value);
+  fd.append("mode", $("mode").value);
+  fd.append("whisper_model", $("whisper").value);
+  fd.append("engine", $("engine").value);
+  fd.append("instructions", $("instr").value);
+  fd.append("captions", $("captions").checked);
+  $("go").disabled = true; $("go").textContent = "Uploading…";
+  try {
+    const r = await fetch("/api/jobs", { method: "POST", body: fd });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.detail || "Request failed");
+    fileInput.value = ""; $("fname").textContent = "or click to choose a file"; $("url").value = "";
+    await loadJobs(); openJob(j.id);
+  } catch (e) { alert(e.message); }
+  finally { $("go").disabled = false; $("go").textContent = "Generate clips"; }
+};
+
+async function loadJobs() {
+  const list = await (await fetch("/api/jobs")).json();
+  $("jobs").innerHTML = list.length ? list.map((j) => `
+    <div class="job ${j.id === current ? "active" : ""}" onclick="openJob('${j.id}')">
+      <div class="t">${esc(j.label)}</div>
+      <div class="s">${j.status === "running" ? esc(j.message) : j.status}</div>
+      ${j.status === "running" || j.status === "queued" ? `<div class="bar"><i style="width:${j.progress * 100}%"></i></div>` : ""}
+    </div>`).join("") : '<div class="meta">No projects yet.</div>';
+}
+
+async function openJob(id) {
+  current = id; clearTimeout(pollTimer);
+  const j = await (await fetch(`/api/jobs/${id}`)).json();
+  lastJob = j; render(j); loadJobs();
+  const uploading = (j.publishes || []).some((p) => p.status === "queued" || p.status === "running");
+  if (j.status === "queued" || j.status === "running" || uploading) pollTimer = setTimeout(() => openJob(id), 1500);
+}
+
+function render(j) {
+  const head = `
+    <div class="card">
+      <div class="status-head"><h3>${esc(j.label)}</h3><span class="pill ${j.status}">${j.status}</span></div>
+      ${j.status !== "done" ? `<div class="meta" style="margin-top:8px">${esc(j.message)}</div>
+        <div class="bar"><i style="width:${(j.progress || 0) * 100}%"></i></div>` : ""}
+      ${j.result ? `<div class="meta" style="margin-top:8px">${j.result.clips.length} clips · picked by ${j.result.method === "claude" ? "Claude" : j.result.method === "heuristic" ? "built-in scorer" : esc(j.result.method)} · source ${j.result.video.width}×${j.result.video.height}${j.result.device === "cuda" ? " · transcribed on the graphics card" : ""}</div>
+        <div class="actions" style="max-width:520px">
+          ${j.result.transcript ? `<a href="/files/${j.id}/${j.result.transcript}" download>Transcript (.txt)</a>` : ""}
+          ${j.result.subtitles ? `<a href="/files/${j.id}/${j.result.subtitles}" download>Subtitles, full video (.srt)</a>` : ""}
+        </div>` : ""}
+      ${j.error ? `<div class="err">${esc(j.error)}</div>` : ""}
+      ${j.status !== "done" ? `<pre class="log">${esc((j.log || []).join("\n"))}</pre>` : ""}
+      ${j.status === "done" || j.status === "error" ? `<div class="actions" style="max-width:200px"><button onclick="delJob('${j.id}')">Delete project</button></div>` : ""}
+    </div>`;
+  const clips = j.result ? `<div class="grid">${j.result.clips.map((c, i) => `
+    <div class="clip">
+      <video src="/files/${j.id}/${c.file}" poster="/files/${j.id}/${c.thumbnail}" controls preload="none" playsinline></video>
+      <div class="body">
+        <div class="top"><span class="score">${c.score}</span><span class="meta">${ts(c.start)}–${ts(c.end)} · ${c.duration.toFixed(0)}s · ${c.reframe}</span></div>
+        <h4>${esc(c.title)}</h4>
+        ${c.hook ? `<p>“${esc(c.hook)}”</p>` : ""}
+        ${c.hashtags?.length ? `<div class="tags">${c.hashtags.map((h) => esc(h.startsWith("#") ? h : "#" + h)).join(" ")}</div>` : ""}
+        <details><summary>Why this clip</summary>${esc(c.reason)}<br><br><i>${esc(c.transcript)}</i></details>
+        <div class="actions">
+          <a class="dl" href="/files/${j.id}/${c.file}" download>Download</a>
+          <button onclick='copyText(${JSON.stringify(c.title + "\n\n" + (c.hashtags || []).map((h) => h.startsWith("#") ? h : "#" + h).join(" "))})'>Copy caption</button>
+        </div>
+        <div class="actions" style="padding-top:0">
+          ${c.subtitles ? `<a href="/files/${j.id}/${c.subtitles}" download>Subtitles (.srt)</a>` : ""}
+          <button onclick="openPublish('${j.id}', ${i})">Publish…</button>
+        </div>
+        <div class="pubs">${(j.publishes || []).filter((p) => p.clip === i).map(pubLine).join("")}</div>
+      </div>
+    </div>`).join("")}</div>` : "";
+  $("view").innerHTML = head + clips;
+}
+
+function copyText(t) { navigator.clipboard.writeText(t); }
+async function delJob(id) {
+  if (!confirm("Delete this project and its clips?")) return;
+  await fetch(`/api/jobs/${id}`, { method: "DELETE" });
+  current = null; $("view").innerHTML = ""; loadJobs();
+}
+
+const PLAT = { youtube: "YouTube", tiktok: "TikTok" };
+const TT_PRIV = { PUBLIC_TO_EVERYONE: "Everyone", MUTUAL_FOLLOW_FRIENDS: "Friends", FOLLOWER_OF_CREATOR: "Followers", SELF_ONLY: "Only me" };
+
+function pubLine(p) {
+  const name = PLAT[p.platform];
+  if (p.status === "done") return `<div class="ok">✓ ${name}: ${p.url ? `<a href="${esc(p.url)}" target="_blank">view</a>` : esc(p.message)}</div>`;
+  if (p.status === "error") return `<div class="bad">✗ ${name}: ${esc(p.message)}</div>`;
+  return `<div>⟳ ${name}: ${esc(p.message)}</div>`;
+}
+
+function toast(msg) {
+  const t = document.createElement("div"); t.className = "toast"; t.textContent = msg;
+  document.body.appendChild(t); setTimeout(() => t.remove(), 5000);
+}
+
+async function loadAccounts() {
+  accts = await (await fetch("/api/accounts")).json();
+  $("accounts").innerHTML = ["youtube", "tiktok"].map((p) => {
+    const a = accts[p];
+    let right, desc;
+    if (!a.configured) { desc = "Not set up (see README)"; right = ""; }
+    else if (a.connected) { desc = a.name ? `Connected as ${esc(a.name)}` : "Connected"; right = `<button class="btn" onclick="disconnect('${p}')">Disconnect</button>`; }
+    else { desc = "Not connected"; right = `<a class="btn accent" href="/auth/${p}/start">Connect</a>`; }
+    return `<div class="acct"><div><div class="n">${PLAT[p]}</div><div class="d">${desc}</div></div>${right}</div>`;
+  }).join("");
+}
+async function disconnect(p) { await fetch(`/auth/${p}/disconnect`, { method: "POST" }); loadAccounts(); }
+
+let pub = { job: null, clip: null, platform: null, mode: "direct", creator: null };
+
+function openPublish(jobId, idx) {
+  const c = lastJob.result.clips[idx];
+  pub = { job: jobId, clip: idx, platform: null, mode: "direct", creator: null };
+  $("pubTitle").value = c.title; $("pubDesc").value = c.hook || "";
+  $("pubTags").value = (c.hashtags || []).map((h) => h.startsWith("#") ? h : "#" + h).join(" ");
+  $("pubErr").textContent = ""; $("ttConsent").checked = false;
+  const first = ["youtube", "tiktok"].find((p) => accts[p]?.connected) || "youtube";
+  choosePlatform(first);
+  $("pubDlg").showModal();
+}
+
+document.querySelectorAll("#pubPlat button").forEach((b) => b.onclick = () => choosePlatform(b.dataset.p));
+document.querySelectorAll("#ttModeSeg button").forEach((b) => b.onclick = () => {
+  pub.mode = b.dataset.m;
+  document.querySelectorAll("#ttModeSeg button").forEach((x) => x.classList.toggle("on", x === b));
+  $("privWrap").hidden = $("ttOpts").hidden = pub.mode === "draft";
+});
+
+async function choosePlatform(p) {
+  pub.platform = p; $("pubErr").textContent = "";
+  document.querySelectorAll("#pubPlat button").forEach((x) => x.classList.toggle("on", x.dataset.p === p));
+  const tt = p === "tiktok";
+  $("ttMode").hidden = !tt; $("ttOpts").hidden = !tt || pub.mode === "draft"; $("privWrap").hidden = tt && pub.mode === "draft";
+  $("pubTitle").maxLength = tt ? 2200 : 100;
+  const a = accts[p];
+  $("pubGo").disabled = !a?.connected;
+  if (!a?.connected) { $("pubWho").innerHTML = `${PLAT[p]} is not connected. Connect it in the Accounts panel first.`; $("pubPrivacy").innerHTML = ""; return; }
+  if (!tt) {
+    $("pubWho").textContent = a.name ? `Posting to ${a.name}` : "";
+    $("pubPrivacy").innerHTML = ["private", "unlisted", "public"].map((v) => `<option value="${v}">${v[0].toUpperCase() + v.slice(1)}</option>`).join("");
+    return;
+  }
+  $("pubWho").textContent = "Loading TikTok account…";
+  try {
+    const r = await fetch("/api/accounts/tiktok/creator"); const info = await r.json();
+    if (!r.ok) throw new Error(info.detail);
+    pub.creator = info;
+    $("pubWho").textContent = `Posting as @${info.creator_username || ""} (${info.creator_nickname || ""})`;
+    // TikTok requires the user to choose explicitly: no preselected privacy level.
+    $("pubPrivacy").innerHTML = `<option value="" selected disabled>Choose…</option>` +
+      (info.privacy_level_options || []).map((v) => `<option value="${v}">${TT_PRIV[v] || v}</option>`).join("");
+    [["ttComment", "comment_disabled"], ["ttDuet", "duet_disabled"], ["ttStitch", "stitch_disabled"]].forEach(([id, k]) => {
+      $(id).disabled = !!info[k]; if (info[k]) $(id).checked = false;
+    });
+  } catch (e) { $("pubWho").textContent = ""; $("pubErr").textContent = e.message; $("pubGo").disabled = true; }
+}
+
+$("pubGo").onclick = async () => {
+  const tt = pub.platform === "tiktok", direct = tt && pub.mode === "direct";
+  const privacy = $("pubPrivacy").value;
+  if ((!tt || direct) && !privacy) { $("pubErr").textContent = "Choose who can view the video."; return; }
+  if (direct && !$("ttConsent").checked) { $("pubErr").textContent = "Please agree to the Music Usage Confirmation."; return; }
+  const body = {
+    platform: pub.platform, title: $("pubTitle").value, description: $("pubDesc").value,
+    hashtags: $("pubTags").value.split(/[\s,]+/).filter(Boolean), privacy: privacy || "SELF_ONLY",
+    tiktok_mode: pub.mode, consent: $("ttConsent").checked,
+    disable_comment: !$("ttComment").checked, disable_duet: !$("ttDuet").checked, disable_stitch: !$("ttStitch").checked,
+  };
+  $("pubGo").disabled = true;
+  const r = await fetch(`/api/jobs/${pub.job}/clips/${pub.clip}/publish`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  $("pubGo").disabled = false;
+  if (!r.ok) { $("pubErr").textContent = (await r.json()).detail; return; }
+  $("pubDlg").close(); toast(`Uploading to ${PLAT[pub.platform]}…`); openJob(pub.job);
+};
+
+const qs = new URLSearchParams(location.search);
+if (qs.get("connected")) toast(`${PLAT[qs.get("connected")] || ""} connected`);
+if (qs.get("auth_error")) toast(`Sign-in failed: ${qs.get("auth_error")}`);
+if (qs.toString()) history.replaceState(null, "", "/");
+
+async function loadAI() {
+  try {
+    const a = await (await fetch("/api/ai-status")).json();
+    const local = a.local.ready ? `Local AI ready (${esc(a.local.model)})`
+      : a.local.running ? `Ollama is running, but the model isn't downloaded: run <code>ollama pull ${esc(a.local.model)}</code>`
+      : "Local AI: not installed (see README)";
+    $("aiStatus").innerHTML = [local, a.claude ? "Claude: key found" : "Claude: no key", a.gpu ? "Graphics card: in use for transcription" : "Graphics card: not used"].join("<br>");
+  } catch (e) { $("aiStatus").textContent = ""; }
+}
+
+loadAI();
+loadAccounts();
+loadJobs();
+setInterval(loadJobs, 4000);
+</script>
+</body>
+</html>

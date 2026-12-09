@@ -1,5 +1,9 @@
 # ClipForge for iPhone
 
+> **Looking for the Windows/desktop version?** It's in the [`desktop`](desktop) folder: it takes YouTube links,
+> uses your graphics card and can pick clips with a free local AI. Download this repository (**Code → Download ZIP**),
+> open `desktop` and double-click **Start ClipForge.bat**. See [desktop/README.md](desktop/README.md).
+
 Turn long videos (podcasts, interviews, talks, streams) into short vertical clips with animated captions,
 **entirely on your iPhone**: no server, no account, no upload.
 

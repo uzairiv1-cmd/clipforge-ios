@@ -1,0 +1,163 @@
+# ClipForge
+
+Turn long videos (podcasts, interviews, talks, streams) into short, vertical, captioned clips for TikTok, YouTube Shorts and Instagram Reels.
+
+**How it works**
+
+1. **Ingest:** upload a file, or paste a YouTube (or other yt-dlp-supported) link.
+2. **Transcribe:** local Whisper (`faster-whisper`) with word-level timestamps.
+3. **Find the moments:** Claude reads the full transcript and picks self-contained clips with a strong hook and payoff. It returns a title, hook, reasoning, virality score and hashtags for each one. Without API credentials, an offline heuristic scorer is used instead.
+4. **Reframe to 9:16:**
+   - `face`: tracks the speaker's face with a smoothed virtual camera (dead zone plus easing, so it doesn't jitter).
+   - `fit`: the full frame over a blurred background (good for screen recordings and wide shots).
+   - `auto`: uses face tracking when a face is visible in at least 35% of the clip, otherwise `fit`.
+   - `center` / `original` are also available.
+5. **Captions:** animated word-by-word captions (the active word is highlighted and pops), burned in with libass.
+6. **Export:** 1080×1920 H.264/AAC MP4 files, with thumbnails and a `clips.json` manifest.
+7. **Publish:** upload clips straight to **YouTube Shorts** and **TikTok** (post now, or send to TikTok drafts), from the web app or the command line.
+
+## Install on Windows (double-click)
+
+1. On GitHub, download this repository: **Code → Download ZIP**, then unzip it (right-click → *Extract All*).
+2. Open the `desktop` folder and double-click **Start ClipForge.bat**.
+   - If Windows says *"Windows protected your PC"*, click **More info → Run anyway**.
+3. The first start installs what's missing, which takes 5–15 minutes: Python, ffmpeg, the YouTube downloader,
+   ClipForge's components and, with an NVIDIA card, its graphics libraries. It then opens ClipForge in your browser
+   at **http://localhost:8000** and adds a **ClipForge** shortcut to your desktop.
+4. Later starts take a few seconds. **Keep the black window open while you use ClipForge**; closing it stops the app.
+
+Paste a **YouTube link** (or any video link) or drop in a video file, choose how many clips you want, and press
+**Generate clips**. Each project gives you:
+- vertical clips with burned-in captions,
+- the full transcript (`.txt`),
+- subtitles for the whole video and for every clip (`.srt`, for YouTube Studio, CapCut, Premiere and others).
+
+### Who picks the clips
+
+| Choice | Quality | Cost | Needs |
+|---|---|---|---|
+| **Local AI** | good | free, private | [Ollama](https://ollama.com) and a model (below) |
+| **Claude** | best | pay per use (a few cents per video) | an Anthropic API key |
+| **Built-in scorer** | basic | free | nothing |
+
+**Auto** uses Claude if a key is set up, otherwise the local AI if it's running, otherwise the built-in scorer.
+
+**Local AI setup** (runs on your NVIDIA graphics card):
+1. Install Ollama from **ollama.com** (Windows download) and start it.
+2. Open *Command Prompt* and run `ollama pull qwen3:8b` (a one-time download of about 5 GB).
+3. Restart ClipForge. The status under *Who picks the clips* should say **Local AI ready**.
+
+To use another Ollama model, put `CLIPFORGE_LOCAL_MODEL=<name>` in a `.env` file in the `desktop` folder.
+
+**Claude:** run `ant auth login` (or put `ANTHROPIC_API_KEY=sk-ant-...` in `.env`).
+
+### Graphics card
+
+With an NVIDIA card, transcription runs on the card, typically 5–10× faster than on the processor. If its
+libraries can't load, ClipForge falls back to the processor automatically. The project page says which one was used.
+
+### YouTube downloads
+
+The downloader (yt-dlp) is updated every time you start ClipForge, because YouTube changes often. If a video still
+won't download, wait a day and try again. Only download videos you have the rights to use.
+
+## Other systems (macOS, Linux)
+
+Requires Python 3.10+ and **ffmpeg built with libass**.
+
+```bash
+cd desktop
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+python -m clipforge serve --open
+```
+
+## Web app
+
+```bash
+python -m clipforge serve --open    # http://localhost:8000
+```
+
+Drop in a video or paste a link, choose the number of clips, length range, reframing and transcription quality, and optionally say what to focus on ("funny moments", "money advice"). You can then preview, download, and copy a title plus hashtags for each clip. Projects are stored in `./workspace/jobs/`.
+
+## Publishing to YouTube and TikTok
+
+Both platforms need a developer app of your own, which is free. Copy `.env.example` to `.env` and fill it in. Sign-in tokens are stored in `workspace/tokens/`. Treat that folder like a password.
+
+### YouTube
+
+1. In [Google Cloud Console](https://console.cloud.google.com/), create a project and enable **YouTube Data API v3**.
+2. Under **APIs & Services → OAuth consent screen**, set it up as *External* and add your Google account as a **test user**.
+3. Under **Credentials → Create credentials → OAuth client ID**, choose **Web application** and add the redirect URI `http://localhost:8000/auth/youtube/callback`.
+4. Download the JSON and save it as `workspace/youtube_client_secret.json`, or point `YOUTUBE_CLIENT_SECRETS` at it.
+5. Open the web app at **http://localhost:8000** and click **Connect** next to YouTube.
+
+For command-line use, a **Desktop app** client works instead: run `python -m clipforge auth youtube`.
+
+Things to know:
+- Until Google audits your API project, **videos uploaded through the API are locked to private**. You can request an audit through the YouTube API Services compliance form.
+- Each upload uses a large share of the default daily API quota, so expect only a few uploads per day unless you request more.
+- Vertical videos up to 3 minutes are classified as Shorts automatically. `#Shorts` is added to the description.
+
+### TikTok
+
+1. At [developers.tiktok.com](https://developers.tiktok.com/), create an app and add the **Login Kit** and **Content Posting API** products. Turn on **Direct Post**.
+2. Request the scopes `user.info.basic`, `video.publish` and `video.upload`.
+3. Register the redirect URI `<CLIPFORGE_PUBLIC_URL>/auth/tiktok/callback`. TikTok requires an **https** redirect URI, so for local use run a tunnel and set `CLIPFORGE_PUBLIC_URL` to the tunnel address:
+   ```bash
+   cloudflared tunnel --url http://localhost:8000     # or: ngrok http 8000
+   # then in .env: CLIPFORGE_PUBLIC_URL=https://<your-tunnel>.trycloudflare.com
+   ```
+   Open the app through that https address when you connect TikTok.
+4. Put the client key and secret in `.env`, then click **Connect** next to TikTok.
+
+Things to know:
+- **Until TikTok audits your app, posts can only be private ("Only me")**, and only to the accounts you've added as testers. Submit the app for review to post publicly.
+- **Send to drafts** mode uploads to your TikTok inbox. You then add music and effects in the app and post from there.
+- The publish dialog follows TikTok's posting guidelines: it shows the connected account, there's no preselected privacy level, the comment/Duet/Stitch settings respect the account's own limits, and you must agree to the Music Usage Confirmation.
+- The access token lasts 24 hours and is refreshed automatically. Reconnect after a year.
+
+### Publish from the command line
+
+```bash
+python -m clipforge auth status
+python -m clipforge publish out/ --to youtube --privacy unlisted          # every clip in out/clips.json
+python -m clipforge publish out/ --to youtube --clip 1 --clip 3
+python -m clipforge publish out/ --to tiktok --privacy SELF_ONLY
+python -m clipforge publish out/ --to tiktok --draft --clip 2
+```
+Each upload asks for confirmation unless you pass `--yes`.
+
+## Command line
+
+```bash
+python -m clipforge podcast.mp4 -n 8 --min 25 --max 55 -o out/
+python -m clipforge "https://www.youtube.com/watch?v=..." --prompt "hot takes about AI" --whisper medium
+python -m clipforge talk.mp4 --mode fit --no-captions
+python -m clipforge talk.mp4 --heuristic          # no API call
+```
+
+The transcript is cached in the output folder (`transcript.json`), so re-running with different clip settings skips transcription.
+
+## Tips
+
+- **Speed:** transcription is the slow step on CPU. Use `--whisper base` for drafts, and `small` or `medium` for final runs. On an NVIDIA GPU, faster-whisper uses CUDA automatically.
+- **Cost:** a single Claude call per video. A 1-hour transcript is about 15k tokens of input.
+- **Caption look:** edit `CaptionStyle` in `clipforge/captions.py` to change the font, size, colours, words per line and position.
+- The model is set in `clipforge/selector.py` (`MODEL`).
+
+## Project layout
+
+```
+clipforge/
+  media.py       download (yt-dlp), probe, audio extraction, thumbnails
+  transcribe.py  faster-whisper with word timestamps
+  selector.py    Claude clip selection (structured JSON output) + offline heuristic
+  reframe.py     face detection and smoothed camera path
+  captions.py    animated ASS captions
+  render.py      ffmpeg cut / crop / caption / encode
+  pipeline.py    end-to-end orchestration
+  publish.py     YouTube + TikTok sign-in and upload
+  server.py      FastAPI web app + job queue
+  static/        web UI
+```
