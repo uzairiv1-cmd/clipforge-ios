@@ -1,0 +1,38 @@
+# XcodeGen spec: `xcodegen generate` writes ClipForge.xcodeproj (not committed).
+name: ClipForge
+options:
+  deploymentTarget:
+    iOS: "26.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  ClipForge:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+      - Core
+    info:
+      path: Sources/Info.plist
+      properties:
+        CFBundleDisplayName: ClipForge
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSSpeechRecognitionUsageDescription: ClipForge turns the speech in your videos into captions and finds the best moments. This happens on your iPhone.
+        NSPhotoLibraryAddUsageDescription: ClipForge saves the clips you make to your photo library.
+        ITSAppUsesNonExemptEncryption: false
+    settings:
+      base:
+        # Change to an ID you own before using an Apple Developer account (TestFlight or the App Store).
+        PRODUCT_BUNDLE_IDENTIFIER: app.clipforge.ios
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon

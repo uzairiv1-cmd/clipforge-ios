@@ -1,0 +1,10 @@
+*.xcodeproj/
+build/
+build-sim/
+.build/
+.swiftpm/
+DerivedData/
+*.ipa
+Payload/
+Sources/Info.plist
+.DS_Store
