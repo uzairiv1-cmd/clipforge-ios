@@ -71,10 +71,14 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
          "word": _clean(w["word"].upper() if st.uppercase else w["word"])}
         for w in words if w["end"] > clip_start and w["start"] < clip_end
     ]
-    for group in _group(rel, st.max_words):
+    groups = _group(rel, st.max_words)
+    for gi, group in enumerate(groups):
+        # A group's last word lingers briefly, but never into the next group: two caption lines on
+        # screen at once would be drawn on top of each other.
+        next_start = groups[gi + 1][0]["start"] if gi + 1 < len(groups) else float("inf")
         for i, w in enumerate(group):
             start = w["start"]
-            end = group[i + 1]["start"] if i + 1 < len(group) else w["end"] + 0.15
+            end = group[i + 1]["start"] if i + 1 < len(group) else min(w["end"] + 0.15, next_start)
             if end <= start:
                 continue
             parts = []

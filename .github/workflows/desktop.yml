@@ -74,7 +74,9 @@ jobs:
       - name: Check the YouTube downloader can read a video (information only)
         continue-on-error: true
         run: |
-          .venv\Scripts\yt-dlp.exe --simulate --print "%(title)s | %(duration)s s" "https://www.youtube.com/watch?v=aqz-KE-bpKQ" *>&1 | Tee-Object ../ci/youtube.txt
+          $env:Path = "$env:Path;$env:LOCALAPPDATA\Microsoft\WinGet\Links"   # where winget put Deno, as setup.ps1 does
+          "deno: $((Get-Command deno -ErrorAction SilentlyContinue).Source)" | Tee-Object ../ci/youtube.txt
+          .venv\Scripts\yt-dlp.exe --simulate --print "%(title)s | %(duration)s s" "https://www.youtube.com/watch?v=aqz-KE-bpKQ" *>&1 | Tee-Object -Append ../ci/youtube.txt
 
       - name: Publish the results on the ci-desktop branch
         if: always()
