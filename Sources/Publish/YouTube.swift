@@ -24,9 +24,7 @@ enum YouTubeError: LocalizedError {
 final class YouTube: NSObject, ASWebAuthenticationPresentationContextProviding {
     static let shared = YouTube()
 
-    var clientID: String {
-        didSet { UserDefaults.standard.set(clientID.trimmingCharacters(in: .whitespacesAndNewlines), forKey: "yt.clientID") }
-    }
+    var clientID: String
     private(set) var channelName: String? = UserDefaults.standard.string(forKey: "yt.channel")
     private(set) var isConnected: Bool = Keychain.get("yt.refresh") != nil
 
@@ -59,6 +57,7 @@ final class YouTube: NSObject, ASWebAuthenticationPresentationContextProviding {
 
     func connect() async throws {
         guard let scheme else { throw YouTubeError.noClientID }
+        UserDefaults.standard.set(clientID.trimmingCharacters(in: .whitespacesAndNewlines), forKey: "yt.clientID")
         let verifier = Self.randomURLSafe(64)
         let challenge = Data(SHA256.hash(data: Data(verifier.utf8))).base64URL
         var comps = URLComponents(string: "https://accounts.google.com/o/oauth2/v2/auth")!
