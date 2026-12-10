@@ -1,0 +1,3 @@
+/Users/runner/work/clipforge-ios/clipforge-ios/Sources/Pipeline/Renderer.swift:63:37: warning: 'AVMutableVideoComposition' was deprecated in iOS 26.0: Use AVVideoComposition.Configuration instead
+/Users/runner/work/clipforge-ios/clipforge-ios/Sources/Publish/YouTube.swift:52:108: warning: 'init()' was deprecated in iOS 26.0: Use init(windowScene:) instead.
+2026-12-10 23:30:09.218 appintentsmetadataprocessor[15922:41411] warning: Metadata extraction skipped. No AppIntents.framework dependency found.

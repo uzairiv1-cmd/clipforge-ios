@@ -1,0 +1,31 @@
+INFO:     Started server process [56590]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+
+  ClipForge is running at http://localhost:8000  (close this window to stop it)
+
+INFO:     127.0.0.1:55965 - "GET /api/hello HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55967 - "GET /api/pair HTTP/1.1" 200 OK
+INFO:     192.168.64.2:55970 - "GET /api/jobs HTTP/1.1" 401 Unauthorized
+INFO:     192.168.64.2:55972 - "GET /api/jobs HTTP/1.1" 200 OK
+INFO:     192.168.64.2:56443 - "GET /api/hello HTTP/1.1" 200 OK
+INFO:     192.168.64.2:56444 - "GET /api/jobs HTTP/1.1" 200 OK
+INFO:     192.168.64.2:56443 - "GET /api/jobs HTTP/1.1" 200 OK
+INFO:     192.168.64.2:56480 - "GET /api/jobs HTTP/1.1" 200 OK
+INFO:     192.168.64.2:56510 - "GET /api/hello HTTP/1.1" 200 OK
+INFO:     192.168.64.2:56511 - "GET /api/jobs HTTP/1.1" 200 OK
+INFO:     192.168.64.2:56510 - "GET /api/jobs HTTP/1.1" 200 OK
+INFO:     192.168.64.2:56510 - "GET /api/jobs/demo000001 HTTP/1.1" 200 OK
+INFO:     192.168.64.2:56520 - "GET /files/demo000001/clips/01-demo.jpg?token=8sz1ti8zUWXiBsrGO6VuuN2g HTTP/1.1" 200 OK
+INFO:     192.168.64.2:56569 - "GET /api/hello HTTP/1.1" 200 OK
+INFO:     192.168.64.2:56570 - "GET /api/jobs HTTP/1.1" 200 OK
+INFO:     192.168.64.2:56570 - "GET /api/jobs HTTP/1.1" 200 OK
+INFO:     192.168.64.2:56570 - "GET /api/jobs/demo000001 HTTP/1.1" 200 OK
+INFO:     192.168.64.2:56580 - "GET /files/demo000001/clips/01-demo.jpg?token=8sz1ti8zUWXiBsrGO6VuuN2g HTTP/1.1" 200 OK
+INFO:     192.168.64.2:56581 - "GET /files/demo000001/clips/01-demo.mp4?token=8sz1ti8zUWXiBsrGO6VuuN2g HTTP/1.1" 200 OK
+INFO:     192.168.64.2:56582 - "GET /files/demo000001/clips/01-demo.mp4?token=8sz1ti8zUWXiBsrGO6VuuN2g HTTP/1.1" 206 Partial Content
+INFO:     192.168.64.2:56583 - "GET /files/demo000001/clips/01-demo.mp4?token=8sz1ti8zUWXiBsrGO6VuuN2g HTTP/1.1" 206 Partial Content
+INFO:     192.168.64.2:56585 - "GET /files/demo000001/clips/01-demo.mp4?token=8sz1ti8zUWXiBsrGO6VuuN2g HTTP/1.1" 206 Partial Content
+INFO:     192.168.64.2:56585 - "GET /files/demo000001/clips/01-demo.mp4?token=8sz1ti8zUWXiBsrGO6VuuN2g HTTP/1.1" 206 Partial Content
+INFO:     192.168.64.2:56581 - "GET /files/demo000001/clips/01-demo.srt?token=8sz1ti8zUWXiBsrGO6VuuN2g HTTP/1.1" 200 OK

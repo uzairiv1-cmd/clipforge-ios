@@ -1,0 +1,5 @@
+INFO:     192.168.64.2:56510 - "GET /api/jobs/demo000001 HTTP/1.1" 200 OK
+INFO:     192.168.64.2:56569 - "GET /api/hello HTTP/1.1" 200 OK
+INFO:     192.168.64.2:56570 - "GET /api/jobs HTTP/1.1" 200 OK
+INFO:     192.168.64.2:56570 - "GET /api/jobs HTTP/1.1" 200 OK
+INFO:     192.168.64.2:56570 - "GET /api/jobs/demo000001 HTTP/1.1" 200 OK

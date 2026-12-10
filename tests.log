@@ -1,0 +1,68 @@
+Building for debugging...
+[0/7] /Users/runner/work/clipforge-ios/clipforge-ios/.build/x86_64-apple-macosx/debug/ClipCorePackageTests.derived/runner.swift
+[1/7] Write sources
+[4/7] Write swift-version-1977FEB4D2752686.txt
+[6/14] Emitting module ClipCore
+[7/14] Compiling ClipCore Heuristic.swift
+[8/14] Compiling ClipCore LinkRules.swift
+[9/14] Compiling ClipCore CameraPath.swift
+[10/14] Compiling ClipCore CaptionTimeline.swift
+[11/14] Compiling ClipCore Models.swift
+[12/14] Compiling ClipCore PairLink.swift
+[13/15] Compiling ClipCore Subtitles.swift
+[14/17] Compiling ClipCoreTests CoreTests.swift
+[15/17] Emitting module ClipCoreTests
+[16/19] Emitting module ClipCorePackageTests
+[17/19] Compiling ClipCorePackageTests runner.swift
+[17/19] Write Objects.LinkFileList
+[18/19] Linking ClipCorePackageTests
+Build complete! (41.36s)
+Test Suite 'All tests' started at 2026-12-10 23:24:26.371.
+Test Suite 'ClipCorePackageTests.xctest' started at 2026-12-10 23:24:26.373.
+Test Suite 'CoreTests' started at 2026-12-10 23:24:26.373.
+Test Case '-[ClipCoreTests.CoreTests testBuildSplitsSentences]' started.
+Test Case '-[ClipCoreTests.CoreTests testBuildSplitsSentences]' passed (0.002 seconds).
+Test Case '-[ClipCoreTests.CoreTests testCameraCentersWithoutFaces]' started.
+Test Case '-[ClipCoreTests.CoreTests testCameraCentersWithoutFaces]' passed (0.000 seconds).
+Test Case '-[ClipCoreTests.CoreTests testCameraHoldsStillAndFollows]' started.
+Test Case '-[ClipCoreTests.CoreTests testCameraHoldsStillAndFollows]' passed (0.001 seconds).
+Test Case '-[ClipCoreTests.CoreTests testCaptionEvents]' started.
+Test Case '-[ClipCoreTests.CoreTests testCaptionEvents]' passed (0.000 seconds).
+Test Case '-[ClipCoreTests.CoreTests testHeuristicPicksNonOverlappingWindowsInRange]' started.
+Test Case '-[ClipCoreTests.CoreTests testHeuristicPicksNonOverlappingWindowsInRange]' passed (0.001 seconds).
+Test Case '-[ClipCoreTests.CoreTests testSnapLandsOnWordEdges]' started.
+Test Case '-[ClipCoreTests.CoreTests testSnapLandsOnWordEdges]' passed (0.001 seconds).
+Test Suite 'CoreTests' passed at 2026-12-10 23:24:26.381.
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.006 (0.008) seconds
+Test Suite 'LinkAndSubtitleTests' started at 2026-12-10 23:24:26.381.
+Test Case '-[ClipCoreTests.LinkAndSubtitleTests testDropboxGetsRawDownload]' started.
+Test Case '-[ClipCoreTests.LinkAndSubtitleTests testDropboxGetsRawDownload]' passed (0.000 seconds).
+Test Case '-[ClipCoreTests.LinkAndSubtitleTests testGoogleDriveBecomesDirect]' started.
+Test Case '-[ClipCoreTests.LinkAndSubtitleTests testGoogleDriveBecomesDirect]' passed (0.000 seconds).
+Test Case '-[ClipCoreTests.LinkAndSubtitleTests testLongCueBecomesTwoLines]' started.
+Test Case '-[ClipCoreTests.LinkAndSubtitleTests testLongCueBecomesTwoLines]' passed (0.000 seconds).
+Test Case '-[ClipCoreTests.LinkAndSubtitleTests testPlainLinkAndMissingScheme]' started.
+Test Case '-[ClipCoreTests.LinkAndSubtitleTests testPlainLinkAndMissingScheme]' passed (0.003 seconds).
+Test Case '-[ClipCoreTests.LinkAndSubtitleTests testSrt]' started.
+Test Case '-[ClipCoreTests.LinkAndSubtitleTests testSrt]' passed (0.001 seconds).
+Test Case '-[ClipCoreTests.LinkAndSubtitleTests testStreamingSitesExplained]' started.
+Test Case '-[ClipCoreTests.LinkAndSubtitleTests testStreamingSitesExplained]' passed (0.000 seconds).
+Test Suite 'LinkAndSubtitleTests' passed at 2026-12-10 23:24:26.388.
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.005 (0.007) seconds
+Test Suite 'PairLinkTests' started at 2026-12-10 23:24:26.388.
+Test Case '-[ClipCoreTests.PairLinkTests testParsesTheDesktopQRCode]' started.
+Test Case '-[ClipCoreTests.PairLinkTests testParsesTheDesktopQRCode]' passed (0.000 seconds).
+Test Case '-[ClipCoreTests.PairLinkTests testRejectsOtherLinks]' started.
+Test Case '-[ClipCoreTests.PairLinkTests testRejectsOtherLinks]' passed (0.000 seconds).
+Test Case '-[ClipCoreTests.PairLinkTests testTypedAddresses]' started.
+Test Case '-[ClipCoreTests.PairLinkTests testTypedAddresses]' passed (0.000 seconds).
+Test Suite 'PairLinkTests' passed at 2026-12-10 23:24:26.389.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 0.001 (0.002) seconds
+Test Suite 'ClipCorePackageTests.xctest' passed at 2026-12-10 23:24:26.389.
+	 Executed 15 tests, with 0 failures (0 unexpected) in 0.012 (0.016) seconds
+Test Suite 'All tests' passed at 2026-12-10 23:24:26.390.
+	 Executed 15 tests, with 0 failures (0 unexpected) in 0.012 (0.018) seconds
+◇ Test run started.
+↳ Testing Library Version: 1501
+↳ Target Platform: x86_64-apple-macos14.0
+✔ Test run with 0 tests in 0 suites passed after 0.001 seconds.
