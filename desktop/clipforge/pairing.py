@@ -47,7 +47,9 @@ def lan_ip() -> str | None:
 
 
 def computer_name() -> str:
-    return socket.gethostname() or "PC"
+    """The PC's short name (e.g. DESKTOP-4F2K9), without network suffixes like .local."""
+    name = (socket.gethostname() or "PC").split(".")[0]
+    return name[:24] or "PC"
 
 
 def pair_link(port: int) -> dict:

@@ -277,7 +277,7 @@ struct PCJobView: View {
                 Section {
                     switch job.status {
                     case "done":
-                        Text("\(job.result?.clips.count ?? 0) clips, made on \(pc.name)").foregroundStyle(Theme.muted)
+                        Text("\(job.result?.clips.count ?? 0) \((job.result?.clips.count ?? 0) == 1 ? "clip" : "clips"), made on \(pc.name)").foregroundStyle(Theme.muted)
                     case "error":
                         Text(job.error ?? "Failed").foregroundStyle(.red).font(.footnote)
                     default:
