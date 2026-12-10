@@ -30,6 +30,15 @@ targets:
         NSSpeechRecognitionUsageDescription: ClipForge turns the speech in your videos into captions and finds the best moments. This happens on your iPhone.
         NSPhotoLibraryAddUsageDescription: ClipForge saves the clips you make to your photo library.
         ITSAppUsesNonExemptEncryption: false
+        NSLocalNetworkUsageDescription: ClipForge connects to ClipForge on your PC over your Wi-Fi to show its projects and send it video links.
+        # ClipForge on the PC is reached at http://<its Wi-Fi address>:8000 (plain http on the home network).
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+          NSAllowsArbitraryLoads: true
+        CFBundleURLTypes:
+          - CFBundleURLName: app.clipforge.ios.pair
+            CFBundleURLSchemes:
+              - clipforge
     settings:
       base:
         # Change to an ID you own before using an Apple Developer account (TestFlight or the App Store).

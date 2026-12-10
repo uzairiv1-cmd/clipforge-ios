@@ -127,3 +127,24 @@ final class LinkAndSubtitleTests: XCTestCase {
         XCTAssertEqual(wrapped.replacingOccurrences(of: "\n", with: " "), text)
     }
 }
+
+final class PairLinkTests: XCTestCase {
+    func testParsesTheDesktopQRCode() {
+        let url = URL(string: "clipforge://pair?host=192.168.1.20%3A8000&token=abc_DEF-123&name=Gaming%20PC")!
+        XCTAssertEqual(PairLink.parse(url), PairLink(host: "192.168.1.20:8000", token: "abc_DEF-123", name: "Gaming PC"))
+    }
+
+    func testRejectsOtherLinks() {
+        XCTAssertNil(PairLink.parse(URL(string: "https://example.com/pair?host=1.2.3.4&token=x")!))
+        XCTAssertNil(PairLink.parse(URL(string: "clipforge://pair?host=192.168.1.20:8000")!))
+        XCTAssertNil(PairLink.parse(URL(string: "clipforge://pair?host=&token=abc")!))
+    }
+
+    func testTypedAddresses() {
+        XCTAssertEqual(PairLink.normalizeHost("192.168.1.20"), "192.168.1.20:8000")
+        XCTAssertEqual(PairLink.normalizeHost(" http://192.168.1.20:8123/ "), "192.168.1.20:8123")
+        XCTAssertNil(PairLink.normalizeHost("192.168.1.20:99999"))
+        XCTAssertNil(PairLink.normalizeHost("not an address"))
+        XCTAssertNil(PairLink.normalizeHost(""))
+    }
+}

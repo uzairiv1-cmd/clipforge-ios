@@ -18,6 +18,12 @@ enum Demo {
         return arguments[i + 1]
     }
 
+    /// `-demo-pc <host:port> <code>`: pairs with a ClipForge desktop server (the build robot runs one).
+    static var pcPair: PairLink? {
+        guard let i = arguments.firstIndex(of: "-demo-pc"), i + 2 < arguments.count else { return nil }
+        return PairLink(host: arguments[i + 1], token: arguments[i + 2])
+    }
+
     @MainActor
     static func runIfRequested(store: ProjectStore) async {
         guard isOn, store.projects.isEmpty,

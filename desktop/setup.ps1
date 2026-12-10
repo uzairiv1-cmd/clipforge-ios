@@ -214,5 +214,7 @@ if ($running) {
     Start-Process "http://localhost:$port"
     exit 0
 }
-& $venvPy -m clipforge serve --port $port --open
+# --host 0.0.0.0: the ClipForge iPhone app can reach it over your Wi-Fi (only with the pairing code).
+# The first time, Windows may ask whether to allow Python on networks: choose Allow (private networks).
+& $venvPy -m clipforge serve --host 0.0.0.0 --port $port --open
 exit $LASTEXITCODE

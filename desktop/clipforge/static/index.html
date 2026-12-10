@@ -88,6 +88,10 @@
   .copyrow { display: flex; gap: 8px; margin-top: 6px; }
   .copyrow input { flex: 1; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
   #ttDlg { max-width: 620px; }
+  .qr { background: #fff; padding: 10px; border-radius: 12px; width: 220px; height: 220px; margin: 0 auto 12px; }
+  .qr svg { width: 100%; height: 100%; display: block; }
+  .pairrow { display: grid; grid-template-columns: 110px 1fr; gap: 6px 10px; font-size: 13px; margin-top: 10px; }
+  .pairrow code { user-select: all; }
   dialog::backdrop { background: rgba(0,0,0,.6); }
   dialog h3 { margin: 0 0 6px; }
   .seg { display: flex; gap: 6px; margin-top: 6px; }
@@ -158,6 +162,11 @@
     <div class="card jobs">
       <h2>Accounts</h2>
       <div id="accounts"><div class="meta">Loading…</div></div>
+    </div>
+
+    <div class="card jobs">
+      <h2>iPhone</h2>
+      <div class="acct"><div><div class="n">ClipForge on iPhone</div><div class="d">See these projects on your iPhone and send it links</div></div><button class="btn accent" onclick="openPair()">Connect iPhone</button></div>
     </div>
 
     <div class="card jobs">
@@ -234,6 +243,18 @@
       <button type="button" class="btn accent" id="ttGo">Connect TikTok</button>
     </div>
     <div class="err" id="ttErr"></div>
+  </form>
+</dialog>
+
+<dialog id="pairDlg">
+  <form method="dialog" onsubmit="return false">
+    <h3>Connect your iPhone</h3>
+    <div class="meta">Your iPhone and this PC need to be on the same Wi-Fi.</div>
+    <div id="pairBody" style="margin-top:14px"></div>
+    <div class="actions" style="margin-top:18px">
+      <button type="button" class="btn" onclick="resetPair()">New code (disconnects paired iPhones)</button>
+      <button type="button" class="btn accent" onclick="$('pairDlg').close()">Done</button>
+    </div>
   </form>
 </dialog>
 
@@ -365,6 +386,27 @@ async function loadAccounts() {
     else { desc = "Not connected"; right = `<a class="btn accent" href="/auth/${p}/start">Connect</a>`; }
     return `<div class="acct"><div><div class="n">${PLAT[p]}</div><div class="d">${desc}</div></div>${right}</div>`;
   }).join("");
+}
+function showPair(p) {
+  if (!p.host) {
+    $("pairBody").innerHTML = `<div class="err">This PC doesn't seem to be on a network. Connect it to your Wi-Fi (or router cable) and try again.</div>`;
+    return;
+  }
+  $("pairBody").innerHTML = `
+    ${p.qr ? `<div class="qr">${p.qr}</div>` : ""}
+    <ol class="steps">
+      <li>Open the <b>Camera</b> on your iPhone and point it at this code, then tap <b>Open in ClipForge</b>.</li>
+      <li>If iPhone asks to find devices on your local network, tap <b>Allow</b>.</li>
+      <li>Your PC's projects now show in the <b>PC</b> tab of the iPhone app.</li>
+    </ol>
+    <div class="note">No camera? In the iPhone app, open the PC tab, tap <b>Connect your PC</b> and type:</div>
+    <div class="pairrow"><span>Address</span><code>${esc(p.host)}</code><span>Code</span><code>${esc(p.token)}</code></div>
+    <div class="note" style="margin-top:12px">If the iPhone can't reach this PC: when Windows asks whether to allow Python on networks, choose <b>Allow</b>. If you missed it, search Windows for <i>Allow an app through Windows Firewall</i> and tick <b>Private</b> next to Python.</div>`;
+}
+async function openPair() { $("pairDlg").showModal(); $("pairBody").textContent = "Loading…"; showPair(await (await fetch("/api/pair")).json()); }
+async function resetPair() {
+  if (!confirm("Make a new code? iPhones paired with the old code will need to scan the new one.")) return;
+  showPair(await (await fetch("/api/pair/reset", { method: "POST" })).json());
 }
 let ttTimer = null, ttReady = false;
 async function openTikTok() {

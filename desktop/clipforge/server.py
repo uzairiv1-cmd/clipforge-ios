@@ -17,12 +17,12 @@ from dotenv import load_dotenv
 load_dotenv()
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile  # noqa: E402
-from fastapi.responses import FileResponse, RedirectResponse  # noqa: E402
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
 from . import publish as pub  # noqa: E402
-from . import tunnel  # noqa: E402
+from . import pairing, tunnel  # noqa: E402
 from .pipeline import Options, run  # noqa: E402
 from .selector import ENGINES, claude_configured, ollama_status  # noqa: E402
 from .transcribe import gpu_available  # noqa: E402
@@ -33,6 +33,33 @@ JOBS_DIR.mkdir(parents=True, exist_ok=True)
 STATIC = Path(__file__).parent / "static"
 
 app = FastAPI(title="ClipForge")
+
+# What other devices may use. This PC can use everything; a paired iPhone (with the pairing code) can see and
+# make projects and fetch their files; the internet, through the temporary TikTok address, only the page
+# TikTok sends you back to.
+PHONE_PATHS = ("/api/hello", "/api/jobs", "/files/")
+TUNNEL_HEADERS = ("cf-ray", "cf-connecting-ip", "x-forwarded-for", "x-forwarded-host", "forwarded")
+
+
+@app.middleware("http")
+async def who_may_use_this(request: Request, call_next):
+    path = request.url.path
+    if any(h in request.headers for h in TUNNEL_HEADERS):
+        if path == "/auth/tiktok/callback":
+            return await call_next(request)
+        return JSONResponse({"detail": "Not available from the internet."}, status_code=403)
+    client = request.client.host if request.client else ""
+    if client in ("127.0.0.1", "::1", "localhost", "testclient"):
+        return await call_next(request)
+    auth = request.headers.get("authorization", "")
+    given = auth[7:] if auth.lower().startswith("bearer ") else request.query_params.get("token")
+    if not pairing.check(given):
+        return JSONResponse({"detail": "This device isn't paired with ClipForge on this PC. "
+                                       "Scan the code under Connect iPhone again."}, status_code=401)
+    if not path.startswith(PHONE_PATHS):
+        return JSONResponse({"detail": "Not available from other devices."}, status_code=403)
+    return await call_next(request)
+
 jobs: dict[str, dict] = {}
 queue: Queue = Queue()
 lock = threading.Lock()
@@ -199,6 +226,22 @@ threading.Thread(target=_publish_worker, daemon=True).start()
 @app.get("/api/ai-status")
 def ai_status():
     return {"claude": claude_configured(), "local": ollama_status(), "gpu": gpu_available()}
+
+
+@app.get("/api/hello")
+def hello():
+    return {"app": "ClipForge", "name": pairing.computer_name(), "api": 1}
+
+
+@app.get("/api/pair")
+def pair_info():
+    return pairing.pair_link(_port())
+
+
+@app.post("/api/pair/reset")
+def pair_reset():
+    pairing.reset()
+    return pairing.pair_link(_port())
 
 
 @app.get("/api/accounts")

@@ -6,7 +6,7 @@ name: Build
 on:
   push:
     branches-ignore: [ci, ci-desktop]
-    paths-ignore: ["desktop/**", ".github/workflows/desktop.yml"]
+    paths-ignore: [".github/workflows/desktop.yml"]
   workflow_dispatch:
 
 permissions:
@@ -114,17 +114,45 @@ jobs:
           done
           ls -l ci/clips
 
+      - name: Start ClipForge for PC with a finished project (for the PC tab)
+        run: |
+          python3 -m venv /tmp/pc
+          /tmp/pc/bin/pip install -q -r desktop/requirements.txt > ci/pc-install.log 2>&1 || tail -20 ci/pc-install.log
+          CLIP=$(ls ci/clips/*-01.mp4 | head -1); SRT="${CLIP%.mp4}.srt"
+          cd desktop
+          /tmp/pc/bin/python tests/seed_demo_job.py "$CLIP" "$SRT"
+          nohup /tmp/pc/bin/python -m clipforge serve --host 0.0.0.0 --port 8000 > ../ci/pc-server.log 2>&1 &
+          for i in $(seq 1 30); do sleep 2; curl -sf http://127.0.0.1:8000/api/hello > /dev/null && break; done
+          IP=$(ipconfig getifaddr en0 || ipconfig getifaddr en1 || echo 127.0.0.1)
+          TOKEN=$(curl -s http://127.0.0.1:8000/api/pair | python3 -c 'import sys, json; print(json.load(sys.stdin)["token"])')
+          echo "PCHOST=$IP:8000" >> "$GITHUB_ENV"
+          echo "PCTOKEN=$TOKEN" >> "$GITHUB_ENV"
+          {
+            echo "address: $IP:8000"
+            echo "without code: $(curl -s -o /dev/null -w '%{http_code}' http://$IP:8000/api/jobs)"
+            echo "with code: $(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $TOKEN" http://$IP:8000/api/jobs)"
+          } | tee ../ci/pc-access.txt
+
       - name: Take screenshots
         run: |
           mkdir -p ci/shots
           n=1
-          for s in home project clip transcript new settings; do
+          for s in home project clip transcript new settings pc pc-job pc-clip; do
             xcrun simctl terminate "$UDID" app.clipforge.ios 2>/dev/null || true
-            xcrun simctl launch "$UDID" app.clipforge.ios -demo -screen "$s"
-            sleep 8
+            PCARGS=(); case "$s" in pc*) PCARGS=(-demo-pc "$PCHOST" "$PCTOKEN");; esac
+            xcrun simctl launch "$UDID" app.clipforge.ios -demo -screen "$s" "${PCARGS[@]}"
+            sleep 10
             xcrun simctl io "$UDID" screenshot "ci/shots/$n-$s.png"
             n=$((n + 1))
           done
+          # The pairing link from the PC's QR code, opened the way the Camera app does.
+          xcrun simctl terminate "$UDID" app.clipforge.ios 2>/dev/null || true
+          xcrun simctl launch "$UDID" app.clipforge.ios
+          sleep 4
+          xcrun simctl openurl "$UDID" "clipforge://pair?host=$PCHOST&token=$PCTOKEN&name=Test%20PC"
+          sleep 8
+          xcrun simctl io "$UDID" screenshot "ci/shots/$n-paired-by-link.png"
+          grep -E "GET /api/(hello|jobs)" ci/pc-server.log | tail -5 > ci/pc-requests.txt || true
 
       - name: Publish the results on the ci branch
         if: always()

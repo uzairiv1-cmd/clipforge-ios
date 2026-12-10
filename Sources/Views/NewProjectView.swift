@@ -68,6 +68,8 @@ struct NewProjectView: View {
     @State private var downloadProgress: Double?
     @State private var downloadedBytes: Int64 = 0
     @State private var downloadTask: Task<Void, Never>?
+    @State private var pc = PCLink.shared
+    @State private var sendingToPC = false
 
     var body: some View {
         NavigationStack {
@@ -111,10 +113,27 @@ struct NewProjectView: View {
                             Button("Download") { startDownload() }.bold().disabled(downloadProgress != nil)
                         }
                     }
+                    if let site = streamingSite {
+                        if pc.isPaired {
+                            Button {
+                                Task { await sendToPC() }
+                            } label: {
+                                HStack {
+                                    if sendingToPC { ProgressView() }
+                                    Label("Make clips from this \(site) video on \(pc.name)", systemImage: "desktopcomputer")
+                                }
+                            }
+                            .bold()
+                            .disabled(sendingToPC)
+                        } else {
+                            Text("\(site) videos can't be downloaded on iPhone, but ClipForge on your PC can: connect it in the PC tab.")
+                                .font(.footnote).foregroundStyle(Theme.muted)
+                        }
+                    }
                 } header: {
                     Text("Or download from a link")
                 } footer: {
-                    Text("Works with links to video files: Dropbox, Google Drive (shared with anyone who has the link), and links ending in .mp4 or .mov. YouTube, TikTok and Instagram links can't be downloaded on iPhone.")
+                    Text("On iPhone: links to video files (Dropbox, Google Drive shared with anyone who has the link, links ending in .mp4 or .mov). YouTube, TikTok and other sites: through ClipForge on your PC.")
                 }
                 SettingsForm(settings: $settings)
             }
@@ -136,8 +155,34 @@ struct NewProjectView: View {
         }
     }
 
+    /// "YouTube" etc. when the pasted link is a site only the PC can download from.
+    private var streamingSite: String? {
+        guard !link.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        do {
+            _ = try LinkRules.downloadURL(for: link)
+            return nil
+        } catch LinkRules.Problem.streamingSite(let site) {
+            return site
+        } catch {
+            return nil
+        }
+    }
+
+    private func sendToPC() async {
+        sendingToPC = true
+        defer { sendingToPC = false }
+        do {
+            _ = try await pc.makeClips(link: link, settings: settings)
+            pc.openPCTab = true
+            dismiss()
+        } catch {
+            self.error = PCLink.explain(error)
+        }
+    }
+
     private func startDownload() {
         guard downloadProgress == nil else { return }
+        if streamingSite != nil, pc.isPaired { Task { await sendToPC() }; return }
         error = nil
         let url: URL
         do {
