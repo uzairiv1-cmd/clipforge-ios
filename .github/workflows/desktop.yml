@@ -75,6 +75,17 @@ jobs:
           (Invoke-WebRequest http://127.0.0.1:8123/api/ai-status -UseBasicParsing).Content | Tee-Object ../ci/ai-status.json
           $code = (Invoke-WebRequest http://127.0.0.1:8123/ -UseBasicParsing).StatusCode
           "home page: $code" | Tee-Object ../ci/web.txt
+          # Connect TikTok: the app makes a temporary https address and must be reachable through it.
+          Invoke-WebRequest "http://127.0.0.1:8123/api/tiktok/setup?start=1" -UseBasicParsing | Out-Null
+          $uri = $null
+          foreach ($i in 1..60) { Start-Sleep 2; $st = (Invoke-WebRequest http://127.0.0.1:8123/api/tiktok/setup -UseBasicParsing).Content | ConvertFrom-Json; if ($st.redirect_uri -or $st.tunnel.status -eq "failed") { break } }
+          "tunnel: $($st.tunnel.status) $($st.redirect_uri) $($st.tunnel.error)" | Tee-Object -Append ../ci/web.txt
+          if ($st.redirect_uri) {
+            Start-Sleep 8
+            $base = $st.redirect_uri -replace "/auth/tiktok/callback$", ""
+            try { "through the tunnel: $((Invoke-WebRequest "$base/api/accounts" -UseBasicParsing).StatusCode)" | Tee-Object -Append ../ci/web.txt }
+            catch { "through the tunnel: $_" | Tee-Object -Append ../ci/web.txt }
+          }
           Stop-Process -Id $p.Id
 
       - name: Check the YouTube downloader can read a video (information only)
