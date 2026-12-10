@@ -30,7 +30,10 @@ jobs:
           New-Item -ItemType Directory -Force ../ci | Out-Null
           powershell -NoProfile -ExecutionPolicy Bypass -File setup.ps1 -NoLaunch -NoGpu -NoShortcut *>&1 | Tee-Object ../ci/setup.log
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          if (-not (Test-Path "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe")) { "Python was not installed"; exit 1 }
+          if (-not (Test-Path tools\python\python.exe)) { "Python was not downloaded"; exit 1 }
+          $py = if (Test-Path .venv\Scripts\python.exe) { "$PWD\.venv\Scripts\python.exe" } else { "$PWD\tools\python\python.exe" }
+          "ClipForge runs on: $py" | Tee-Object -Append ../ci/setup.log
+          "PY=$py" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
           if (-not (Test-Path tools\ffmpeg\bin\ffmpeg.exe)) { "ffmpeg was not downloaded"; exit 1 }
           "$PWD\tools\ffmpeg\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
           "$PWD\tools\deno" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
@@ -59,7 +62,7 @@ jobs:
 
       - name: Turn it into clips (transcribe, pick, reframe, caption, subtitles)
         run: |
-          .venv\Scripts\python.exe -m clipforge talk.mp4 -o out -n 2 --min 10 --max 30 --whisper base --engine heuristic *>&1 | Tee-Object ../ci/run.log
+          & $env:PY -m clipforge talk.mp4 -o out -n 2 --min 10 --max 30 --whisper base --engine heuristic *>&1 | Tee-Object ../ci/run.log
           if ($LASTEXITCODE -ne 0) { exit 1 }
           New-Item -ItemType Directory -Force ../ci/out | Out-Null
           Copy-Item out/clips.json, out/transcript.txt, out/subtitles.srt ../ci/out/
@@ -67,7 +70,7 @@ jobs:
 
       - name: Start the web app and check it answers
         run: |
-          $p = Start-Process -FilePath .venv\Scripts\python.exe -ArgumentList "-m","clipforge","serve","--port","8123" -PassThru -NoNewWindow
+          $p = Start-Process -FilePath $env:PY -ArgumentList "-m","clipforge","serve","--port","8123" -PassThru -NoNewWindow
           Start-Sleep 12
           (Invoke-WebRequest http://127.0.0.1:8123/api/ai-status -UseBasicParsing).Content | Tee-Object ../ci/ai-status.json
           $code = (Invoke-WebRequest http://127.0.0.1:8123/ -UseBasicParsing).StatusCode
@@ -78,7 +81,7 @@ jobs:
         continue-on-error: true
         run: |
           "deno: $((Get-Command deno -ErrorAction SilentlyContinue).Source)" | Tee-Object ../ci/youtube.txt
-          .venv\Scripts\yt-dlp.exe --simulate --print "%(title)s | %(duration)s s" "https://www.youtube.com/watch?v=aqz-KE-bpKQ" *>&1 | Tee-Object -Append ../ci/youtube.txt
+          & $env:PY -m yt_dlp --simulate --print "%(title)s | %(duration)s s" "https://www.youtube.com/watch?v=aqz-KE-bpKQ" *>&1 | Tee-Object -Append ../ci/youtube.txt
 
       - name: Publish the results on the ci-desktop branch
         if: always()

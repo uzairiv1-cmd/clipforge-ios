@@ -56,25 +56,30 @@ function Install-Zip($urls, $name, $exe, $target) {
 }
 
 function Install-Python {
+    # Python's official "nuget" package: a complete Python in a zip. Nothing is installed in Windows, so
+    # it can't clash with a broken or half-removed Python (the installer then fails with code 1603).
     Say "Downloading Python 3.12 (one time, a few minutes)..."
-    $installer = Join-Path $env:TEMP "clipforge-python-3.12.10-amd64.exe"
-    Get-File @("https://www.python.org/ftp/python/3.12.10/python-3.12.10-amd64.exe") $installer
-    Say "Installing Python 3.12 for your user account..."
-    $p = Start-Process -FilePath $installer -Wait -PassThru -ArgumentList @(
-        "/quiet", "InstallAllUsers=0", "PrependPath=1", "Include_launcher=1", "InstallLauncherAllUsers=0",
-        "Include_test=0", "Include_doc=0", "Shortcuts=0")
-    Remove-Item $installer -ErrorAction SilentlyContinue
-    if ($p.ExitCode -ne 0) { throw "The Python installer stopped with code $($p.ExitCode)." }
-    Update-PathFromSystem
+    New-Item -ItemType Directory -Force -Path $Tools | Out-Null
+    $zip = Join-Path $Tools "python.zip"
+    $tmp = Join-Path $Tools "python-unpack"
+    Get-File @("https://www.nuget.org/api/v2/package/python/3.12.10",
+               "https://globalcdn.nuget.org/packages/python.3.12.10.nupkg") $zip
+    if (Test-Path $tmp) { Remove-Item -Recurse -Force $tmp }
+    Expand-Archive -Path $zip -DestinationPath $tmp -Force
+    $dest = Join-Path $Tools "python"
+    if (Test-Path $dest) { Remove-Item -Recurse -Force $dest }
+    Move-Item -Path (Join-Path $tmp "tools") -Destination $dest
+    Remove-Item -Recurse -Force $tmp, $zip -ErrorAction SilentlyContinue
+    if (-not (Test-Path "$dest\python.exe")) { throw "The Python download didn't contain python.exe." }
 }
 
 function Find-Python {
+    $ErrorActionPreference = "Continue"
     # Returns the path of a Python 3.10-3.13 interpreter, or $null.
     $candidates = @()
-    if ($env:CLIPFORGE_TEST_FRESH_PC) {   # the Windows test pretends no Python is installed
-        $c = "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe"
-        if (Test-Path $c) { return $c } else { return $null }
-    }
+    $own = Join-Path $Tools "python\python.exe"
+    if (Test-Path $own) { return $own }
+    if ($env:CLIPFORGE_TEST_FRESH_PC) { return $null }   # the Windows test pretends no Python is installed
     if (Have "py") {
         foreach ($v in @("3.12", "3.11", "3.13", "3.10")) {
             try {
@@ -135,15 +140,31 @@ if (-not (Have "deno")) {
 $venvPy = Join-Path $PSScriptRoot ".venv\Scripts\python.exe"
 if (-not (Test-Path $venvPy)) {
     Say "Creating the app's Python environment..."
-    & $python -m venv .venv
-    if ($LASTEXITCODE -ne 0) { throw "Could not create the Python environment." }
+    $ErrorActionPreference = "Continue"
+    & $python -m venv .venv 2>&1 | Out-Host
+    $ErrorActionPreference = "Stop"
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $venvPy)) {
+        if ($python -like "$Tools\*") {
+            # ClipForge's own Python copy: use it directly, it's private to ClipForge anyway.
+            Remove-Item -Recurse -Force .venv -ErrorAction SilentlyContinue
+            $venvPy = $python
+        } else {
+            throw "Could not create the Python environment."
+        }
+    }
+}
+$ErrorActionPreference = "Continue"   # programs below may print warnings; their exit codes are checked
+if ($venvPy -eq $python) {
+    & $venvPy -m pip --version 2>$null | Out-Null
+    if ($LASTEXITCODE -ne 0) { & $venvPy -m ensurepip --upgrade 2>&1 | Out-Host }
 }
 
 $useGpu = (-not $NoGpu) -and (Have "nvidia-smi")
-$stamp = Join-Path $PSScriptRoot ".venv\installed.txt"
+$stamp = Join-Path $PSScriptRoot "tools\installed.txt"
+New-Item -ItemType Directory -Force -Path $Tools | Out-Null
 $wanted = (Get-FileHash (Join-Path $PSScriptRoot "requirements.txt")).Hash + "|gpu=$useGpu"
 $installed = if (Test-Path $stamp) { Get-Content $stamp -Raw } else { "" }
-if ($installed.Trim() -ne $wanted) {
+if ($installed.Trim() -ne "$wanted|$venvPy") {
     Say "Installing ClipForge's components (first start only, a few minutes)..."
     & $venvPy -m pip install --disable-pip-version-check --upgrade pip | Out-Null
     & $venvPy -m pip install --disable-pip-version-check -r requirements.txt
@@ -153,11 +174,12 @@ if ($installed.Trim() -ne $wanted) {
         & $venvPy -m pip install --disable-pip-version-check "nvidia-cublas-cu12" "nvidia-cudnn-cu12==9.*"
         if ($LASTEXITCODE -ne 0) { Say "Could not install the NVIDIA libraries; transcription will use the processor." }
     }
-    Set-Content -Path $stamp -Value $wanted
+    Set-Content -Path $stamp -Value "$wanted|$venvPy"
 } else {
     # YouTube changes often; keep the downloader current.
     & $venvPy -m pip install --disable-pip-version-check --quiet --upgrade "yt-dlp[default]" 2>$null | Out-Null
 }
+$ErrorActionPreference = "Stop"
 Ok "Components: ready"
 
 # 5. Desktop shortcut
