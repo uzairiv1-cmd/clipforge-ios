@@ -1,0 +1,48 @@
+{
+  "source": "talk.mp4",
+  "video": {
+    "width": 1280,
+    "height": 720,
+    "fps": 30.0,
+    "duration": 65.59415,
+    "has_audio": true
+  },
+  "method": "heuristic",
+  "clips": [
+    {
+      "start": 0.0,
+      "end": 28.11,
+      "title": "Why do most startups fail in their first year?",
+      "hook": "Why do most startups fail in their first year?",
+      "reason": "Selected by offline heuristic (no Claude credentials).",
+      "score": 93,
+      "hashtags": [],
+      "duration": 28.11,
+      "subtitles": "clips/01-why-do-most-startups-fail-in-their-first.srt",
+      "file": "clips/01-why-do-most-startups-fail-in-their-first.mp4",
+      "thumbnail": "clips/01-why-do-most-startups-fail-in-their-first.jpg",
+      "captions": "clips/01-why-do-most-startups-fail-in-their-first.ass",
+      "reframe": "fit",
+      "transcript": "Why do most startups fail in their first year? The truth is nobody tells you about cash flow. I lost a million dollars on my first company, and here is the biggest mistake I see founders make. They hire too fast and they burn money on things that do not matter. So what should you actually do instead? Stay small until it really hurts. That is the secret nobody talks about. Let me tell you a crazy story."
+    },
+    {
+      "start": 31.990000000000002,
+      "end": 59.85,
+      "title": "The first time, our biggest customer paid three months late.",
+      "hook": "The first time, our biggest customer paid three months late.",
+      "reason": "Selected by offline heuristic (no Claude credentials).",
+      "score": 60,
+      "hashtags": [],
+      "duration": 27.86,
+      "subtitles": "clips/02-the-first-time-our-biggest-customer-paid.srt",
+      "file": "clips/02-the-first-time-our-biggest-customer-paid.mp4",
+      "thumbnail": "clips/02-the-first-time-our-biggest-customer-paid.jpg",
+      "captions": "clips/02-the-first-time-our-biggest-customer-paid.ass",
+      "reframe": "fit",
+      "transcript": "The first time, our biggest customer paid three months late. The second time, we signed an office lease we could not afford. Here is what saved us. We cut every cost that did not bring in a customer, and we talked to every user, every single week. Honestly, that was the best decision we ever made. If you remember one thing from this video, remember this. Your runway is your life."
+    }
+  ],
+  "transcript": "transcript.txt",
+  "subtitles": "subtitles.srt",
+  "device": "cpu"
+}

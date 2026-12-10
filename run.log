@@ -1,0 +1,48 @@
+INFO HTTP Request: GET https://huggingface.co/api/agent-harnesses "HTTP/1.1 200 OK"
+INFO HTTP Request: GET https://huggingface.co/api/models/Systran/faster-whisper-base/revision/main "HTTP/1.1 200 OK"
+INFO HTTP Request: GET https://huggingface.co/api/models/Systran/faster-whisper-base/tree/ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66?recursive=true&expand=false "HTTP/1.1 200 OK"
+INFO HTTP Request: HEAD https://huggingface.co/Systran/faster-whisper-base/resolve/ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66/config.json "HTTP/1.1 307 Temporary Redirect"
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+WARNING Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+INFO HTTP Request: GET https://huggingface.co/api/resolve-cache/models/Systran/faster-whisper-base/ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66/config.json?%2FSystran%2Ffaster-whisper-base%2Fresolve%2Febe41f70d5b6dfa9166e2c581c45c9c0cfc57b66%2Fconfig.json=&etag=%22867cf1a0fece1394e01d55e287ba2f09a577c046%22 "HTTP/1.1 200 OK"
+INFO HTTP Request: HEAD https://huggingface.co/Systran/faster-whisper-base/resolve/ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66/tokenizer.json "HTTP/1.1 307 Temporary Redirect"
+INFO HTTP Request: GET https://huggingface.co/api/resolve-cache/models/Systran/faster-whisper-base/ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66/tokenizer.json?%2FSystran%2Ffaster-whisper-base%2Fresolve%2Febe41f70d5b6dfa9166e2c581c45c9c0cfc57b66%2Ftokenizer.json=&etag=%227818adb6de9fa3064d3ff81226fdd675be1f6344%22 "HTTP/1.1 200 OK"
+INFO HTTP Request: GET https://huggingface.co/api/models/Systran/faster-whisper-base/xet-read-token/ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66 "HTTP/1.1 200 OK"
+INFO HTTP Request: HEAD https://huggingface.co/Systran/faster-whisper-base/resolve/ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66/vocabulary.txt "HTTP/1.1 307 Temporary Redirect"
+INFO HTTP Request: GET https://huggingface.co/api/resolve-cache/models/Systran/faster-whisper-base/ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66/vocabulary.txt?%2FSystran%2Ffaster-whisper-base%2Fresolve%2Febe41f70d5b6dfa9166e2c581c45c9c0cfc57b66%2Fvocabulary.txt=&etag=%22c9074644d9d1205686f16d411564729461324b75%22 "HTTP/1.1 200 OK"
+INFO Processing audio with duration 01:05.594
+INFO VAD filter removed 00:00.000 of audio
+INFO Detected language 'en' with probability 1.00
+[   2%] Copying source
+[   5%] Video: 1280x720 @ 30fps, 01:05.6
+[   6%] Extracting audio
+[   8%] Transcribing with Whisper (base)
+[   9%] Transcribing
+[  11%] Transcribing
+[  14%] Transcribing
+[  16%] Transcribing
+[  17%] Transcribing
+[  19%] Transcribing
+[  20%] Transcribing
+[  22%] Transcribing
+[  23%] Transcribing
+[  25%] Transcribing
+[  28%] Transcribing
+[  29%] Transcribing
+[  32%] Transcribing
+[  34%] Transcribing
+[  36%] Transcribing
+[  37%] Transcribing
+[  39%] Transcribing
+[  40%] Transcribed on the processor
+[  42%] Finding the best moments
+[  50%] Selected 2 clips (heuristic)
+[  50%] Rendering clip 1/2: Why do most startups fail in their first year?
+[  50%] Clip 1: face coverage 2% -> fit
+[  74%] Rendering clip 2/2: The first time, our biggest customer paid three months late.
+[  74%] Clip 2: face coverage 0% -> fit
+[ 100%] Done
+
+2 clips written to D:\a\clipforge-ios\clipforge-ios\desktop\out\clips (selection: heuristic)
+  [ 93]  28.1s  Why do most startups fail in their first year?  -> clips/01-why-do-most-startups-fail-in-their-first.mp4
+  [ 60]  27.9s  The first time, our biggest customer paid three months late.  -> clips/02-the-first-time-our-biggest-customer-paid.mp4
