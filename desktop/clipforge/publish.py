@@ -220,6 +220,21 @@ TT_API = "https://open.tiktokapis.com/v2"
 TT_SCOPES = "user.info.basic,video.publish,video.upload"
 _pending_states: dict[str, tuple[float, str]] = {}
 
+# Plain-language versions of TikTok errors people run into with a new (unreviewed) app.
+TT_ERRORS = {
+    "unaudited_client_can_only_post_to_private_accounts":
+        "TikTok only lets apps it hasn't reviewed yet post directly to private accounts. Choose "
+        "\"Send to TikTok drafts\" instead, then finish posting in the TikTok app on your phone. "
+        "(Or submit your app for review at developers.tiktok.com to post directly.)",
+    "spam_risk_too_many_posts":
+        "TikTok's daily posting limit for this account was reached. Try again tomorrow, or send it to drafts.",
+    "spam_risk_user_banned_from_posting":
+        "TikTok isn't letting this account post right now.",
+    "scope_not_authorized":
+        "TikTok didn't give ClipForge permission for this. Disconnect TikTok and connect it again, and make "
+        "sure video.upload and video.publish are ticked for your app at developers.tiktok.com.",
+}
+
 MB = 1024 * 1024
 TT_MIN_CHUNK, TT_MAX_CHUNK = 5 * MB, 64 * MB
 
@@ -314,6 +329,9 @@ def _tt_post(path: str, payload: dict) -> dict:
         raise PublishError(f"TikTok returned HTTP {r.status_code}: {r.text[:300]}") from None
     err = body.get("error") or {}
     if r.status_code != 200 or err.get("code") not in (None, "ok"):
+        friendly = TT_ERRORS.get(err.get("code"))
+        if friendly:
+            raise PublishError(friendly)
         raise PublishError(f"TikTok error {err.get('code')}: {err.get('message') or r.text[:300]}")
     return body.get("data") or {}
 
