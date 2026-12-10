@@ -121,9 +121,9 @@ jobs:
           # may not be built for this Mac's Python yet).
           /tmp/pc/bin/pip install -q fastapi uvicorn python-multipart python-dotenv qrcode requests numpy \
             "opencv-python-headless>=4.8,<5" > ci/pc-install.log 2>&1 || { tail -20 ci/pc-install.log; exit 1; }
-          CLIP=$(ls ci/clips/*-01.mp4 | head -1); SRT="${CLIP%.mp4}.srt"
+          CLIP="$PWD/$(ls ci/clips/*-01.mp4 | head -1)"; SRT="${CLIP%.mp4}.srt"
           cd desktop
-          /tmp/pc/bin/python tests/seed_demo_job.py "$CLIP" "$SRT"
+          /tmp/pc/bin/python tests/seed_demo_job.py "$CLIP" "$SRT" 2>&1 | tee ../ci/pc-seed.log
           nohup /tmp/pc/bin/python -m clipforge serve --host 0.0.0.0 --port 8000 > ../ci/pc-server.log 2>&1 &
           for i in $(seq 1 30); do sleep 2; curl -sf http://127.0.0.1:8000/api/hello > /dev/null && break; done
           IP=$(ipconfig getifaddr en0 || ipconfig getifaddr en1 || echo 127.0.0.1)
