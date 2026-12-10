@@ -1,0 +1,6 @@
+.venv/
+tools/
+workspace/
+out/
+.env
+__pycache__/

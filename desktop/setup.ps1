@@ -11,24 +11,70 @@ function Say($msg) { Write-Host "  $msg" -ForegroundColor Yellow }
 function Ok($msg) { Write-Host "  $msg" -ForegroundColor Green }
 function Have($cmd) { [bool](Get-Command $cmd -ErrorAction SilentlyContinue) }
 
+$Tools = Join-Path $PSScriptRoot "tools"     # ffmpeg and Deno are kept here, no installer needed
+
 function Update-PathFromSystem {
     $machine = [Environment]::GetEnvironmentVariable("Path", "Machine")
     $user = [Environment]::GetEnvironmentVariable("Path", "User")
-    $env:Path = "$machine;$user;$env:LOCALAPPDATA\Microsoft\WinGet\Links"
+    $env:Path = "$Tools\ffmpeg\bin;$Tools\deno;$machine;$user;$env:LOCALAPPDATA\Microsoft\WinGet\Links"
 }
 
-function Install-WithWinget($id, $name) {
-    if (-not (Have "winget")) {
-        throw "$name is not installed and winget (App Installer) is not available. Install $name yourself, then start ClipForge again."
+function Get-File($urls, $dest) {
+    # Downloads the first URL that works. Uses Windows' own curl.exe when present (faster).
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    foreach ($u in $urls) {
+        try {
+            if (Test-Path "$env:SystemRoot\System32\curl.exe") {
+                & "$env:SystemRoot\System32\curl.exe" -fL --retry 3 -s -o $dest $u
+                if ($LASTEXITCODE -eq 0 -and (Test-Path $dest)) { return }
+            } else {
+                Invoke-WebRequest -Uri $u -OutFile $dest -UseBasicParsing
+                return
+            }
+        } catch { }
     }
-    Say "Installing $name (one time, this can take a few minutes)..."
-    winget install --exact --id $id --accept-package-agreements --accept-source-agreements --silent --disable-interactivity
+    throw "Could not download $(Split-Path $dest -Leaf). Check your internet connection and start ClipForge again."
+}
+
+function Install-Zip($urls, $name, $exe, $target) {
+    # Unpacks a zip into tools\<target>, keeping only the folder that holds $exe.
+    Say "Downloading $name (one time)..."
+    New-Item -ItemType Directory -Force -Path $Tools | Out-Null
+    $zip = Join-Path $Tools "$target.zip"
+    $tmp = Join-Path $Tools "$target-unpack"
+    Get-File $urls $zip
+    if (Test-Path $tmp) { Remove-Item -Recurse -Force $tmp }
+    Expand-Archive -Path $zip -DestinationPath $tmp -Force
+    $found = Get-ChildItem -Path $tmp -Recurse -Filter $exe | Select-Object -First 1
+    if (-not $found) { throw "The $name download didn't contain $exe." }
+    $dest = if ($target -eq "ffmpeg") { Join-Path $Tools "ffmpeg\bin" } else { Join-Path $Tools $target }
+    if (Test-Path $dest) { Remove-Item -Recurse -Force $dest }
+    New-Item -ItemType Directory -Force -Path (Split-Path $dest) | Out-Null
+    Move-Item -Path $found.DirectoryName -Destination $dest
+    Remove-Item -Recurse -Force $tmp, $zip -ErrorAction SilentlyContinue
+    Update-PathFromSystem
+}
+
+function Install-Python {
+    Say "Downloading Python 3.12 (one time, a few minutes)..."
+    $installer = Join-Path $env:TEMP "clipforge-python-3.12.10-amd64.exe"
+    Get-File @("https://www.python.org/ftp/python/3.12.10/python-3.12.10-amd64.exe") $installer
+    Say "Installing Python 3.12 for your user account..."
+    $p = Start-Process -FilePath $installer -Wait -PassThru -ArgumentList @(
+        "/quiet", "InstallAllUsers=0", "PrependPath=1", "Include_launcher=1", "InstallLauncherAllUsers=0",
+        "Include_test=0", "Include_doc=0", "Shortcuts=0")
+    Remove-Item $installer -ErrorAction SilentlyContinue
+    if ($p.ExitCode -ne 0) { throw "The Python installer stopped with code $($p.ExitCode)." }
     Update-PathFromSystem
 }
 
 function Find-Python {
     # Returns the path of a Python 3.10-3.13 interpreter, or $null.
     $candidates = @()
+    if ($env:CLIPFORGE_TEST_FRESH_PC) {   # the Windows test pretends no Python is installed
+        $c = "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe"
+        if (Test-Path $c) { return $c } else { return $null }
+    }
     if (Have "py") {
         foreach ($v in @("3.12", "3.11", "3.13", "3.10")) {
             try {
@@ -55,25 +101,34 @@ Write-Host ""
 Write-Host "  ClipForge" -ForegroundColor Yellow
 Write-Host ""
 
+Update-PathFromSystem
+
 # 1. Python
 $python = Find-Python
 if (-not $python) {
-    Install-WithWinget "Python.Python.3.12" "Python 3.12"
+    Install-Python
     $python = Find-Python
     if (-not $python) { throw "Python was installed but can't be found yet. Close this window and start ClipForge again." }
 }
 Ok "Python: $python"
 
 # 2. ffmpeg (video tools)
-if (-not (Have "ffmpeg")) {
-    Install-WithWinget "Gyan.FFmpeg" "ffmpeg"
-    if (-not (Have "ffmpeg")) { throw "ffmpeg was installed but can't be found yet. Close this window and start ClipForge again." }
+if ($env:CLIPFORGE_TEST_FRESH_PC -or -not (Have "ffmpeg")) {
+    if (-not (Test-Path "$Tools\ffmpeg\bin\ffmpeg.exe")) {
+        Install-Zip @("https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip",
+                      "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip") `
+                    "ffmpeg (video tools)" "ffmpeg.exe" "ffmpeg"
+    }
 }
-Ok "ffmpeg: found"
+if (-not (Have "ffmpeg")) { throw "ffmpeg could not be set up." }
+Ok "ffmpeg: $((Get-Command ffmpeg).Source)"
 
 # 3. Deno: yt-dlp uses it to read YouTube pages. Optional.
 if (-not (Have "deno")) {
-    try { Install-WithWinget "DenoLand.Deno" "Deno (helps with YouTube downloads)" } catch { Say "Deno could not be installed; some YouTube videos may not download." }
+    try {
+        Install-Zip @("https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip") `
+                    "Deno (helps with YouTube downloads)" "deno.exe" "deno"
+    } catch { Say "Deno could not be set up; some YouTube videos may not download." }
 }
 
 # 4. Python packages in a private folder (.venv)

@@ -23,14 +23,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install ffmpeg (on a user's PC, setup.ps1 does this with winget)
-        run: choco install ffmpeg -y --no-progress
-
-      - name: Run the setup from Start ClipForge.bat
+      - name: Run the setup from Start ClipForge.bat (as on a PC with no Python or ffmpeg)
+        env:
+          CLIPFORGE_TEST_FRESH_PC: "1"
         run: |
           New-Item -ItemType Directory -Force ../ci | Out-Null
           powershell -NoProfile -ExecutionPolicy Bypass -File setup.ps1 -NoLaunch -NoGpu -NoShortcut *>&1 | Tee-Object ../ci/setup.log
           if ($LASTEXITCODE -ne 0) { exit 1 }
+          if (-not (Test-Path "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe")) { "Python was not installed"; exit 1 }
+          if (-not (Test-Path tools\ffmpeg\bin\ffmpeg.exe)) { "ffmpeg was not downloaded"; exit 1 }
+          "$PWD\tools\ffmpeg\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+          "$PWD\tools\deno" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
 
       - name: Make a talking test video with Windows' voice
         run: |
@@ -74,7 +77,6 @@ jobs:
       - name: Check the YouTube downloader can read a video (information only)
         continue-on-error: true
         run: |
-          $env:Path = "$env:Path;$env:LOCALAPPDATA\Microsoft\WinGet\Links"   # where winget put Deno, as setup.ps1 does
           "deno: $((Get-Command deno -ErrorAction SilentlyContinue).Source)" | Tee-Object ../ci/youtube.txt
           .venv\Scripts\yt-dlp.exe --simulate --print "%(title)s | %(duration)s s" "https://www.youtube.com/watch?v=aqz-KE-bpKQ" *>&1 | Tee-Object -Append ../ci/youtube.txt
 
