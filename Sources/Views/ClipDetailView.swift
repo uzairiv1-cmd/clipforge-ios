@@ -37,6 +37,8 @@ struct ClipDetailView: View {
                         }
                         .buttonStyle(PrimaryButtonStyle())
 
+                        CopyCaptionButton(caption: clip.postCaption)
+
                         HStack(spacing: 10) {
                             Button {
                                 Task { await save(file) }

@@ -51,3 +51,23 @@ struct FileImage: View {
         }
     }
 }
+
+/// Copies the title and hashtags, ready to paste into TikTok's (or Instagram's) caption box. TikTok drafts
+/// arrive without text, and the share sheet doesn't pass a caption to TikTok.
+struct CopyCaptionButton: View {
+    let caption: String
+    @State private var copied = false
+
+    var body: some View {
+        Button {
+            UIPasteboard.general.string = caption
+            copied = true
+            Task { try? await Task.sleep(for: .seconds(2)); copied = false }
+        } label: {
+            Label(copied ? "Copied: paste it in TikTok's caption box" : "Copy caption and hashtags",
+                  systemImage: copied ? "checkmark" : "doc.on.doc")
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.bordered)
+    }
+}

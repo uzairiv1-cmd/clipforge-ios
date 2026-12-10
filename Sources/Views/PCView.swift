@@ -397,6 +397,8 @@ struct PCClipView: View {
                 .buttonStyle(PrimaryButtonStyle())
                 .disabled(saving)
 
+                CopyCaptionButton(caption: clip.caption)
+
                 if let local {
                     ShareLink(item: local, subject: Text(clip.title), message: Text(clip.caption)) {
                         Label("Share (TikTok, YouTube, Instagram…)", systemImage: "square.and.arrow.up")

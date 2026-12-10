@@ -24,8 +24,10 @@ struct PCClip: Codable, Hashable {
     let hook: String?
     let hashtags: [String]?
 
+    /// Title, then the hashtags on their own line: what goes in TikTok's caption box.
     var caption: String {
-        ([title] + (hashtags ?? [])).joined(separator: " ")
+        let tags = (hashtags ?? []).map { $0.hasPrefix("#") ? $0 : "#" + $0 }.joined(separator: " ")
+        return [title, tags].filter { !$0.isEmpty }.joined(separator: "\n\n")
     }
 }
 
