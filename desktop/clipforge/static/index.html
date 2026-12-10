@@ -221,6 +221,7 @@
       <li>Add the products <b>Login Kit</b> and <b>Content Posting API</b> (turn on <b>Direct Post</b>). Tick the scopes <code>user.info.basic</code>, <code>video.upload</code>, <code>video.publish</code>.</li>
       <li>Under <b>Login Kit → Redirect URI</b>, paste this address:
         <div class="copyrow"><input type="text" id="ttUri" readonly value="Making a secure address for your PC…"><button type="button" class="btn" id="ttCopy" disabled>Copy</button></div>
+        <div class="note" id="ttStatus"></div>
         <div class="note" id="ttUriNote">This address changes each time you open this window, so paste it again if you ever reconnect.</div>
       </li>
       <li>Copy the <b>Client key</b> and <b>Client secret</b> from TikTok into these boxes:
@@ -230,7 +231,7 @@
     </ol>
     <div class="actions" style="margin-top:18px">
       <button type="button" class="btn" onclick="$('ttDlg').close()">Cancel</button>
-      <button type="button" class="btn accent" id="ttGo" disabled>Connect TikTok</button>
+      <button type="button" class="btn accent" id="ttGo">Connect TikTok</button>
     </div>
     <div class="err" id="ttErr"></div>
   </form>
@@ -365,23 +366,38 @@ async function loadAccounts() {
     return `<div class="acct"><div><div class="n">${PLAT[p]}</div><div class="d">${desc}</div></div>${right}</div>`;
   }).join("");
 }
-let ttTimer = null;
+let ttTimer = null, ttReady = false;
 async function openTikTok() {
   $("ttErr").textContent = ""; $("ttKey").value = ""; $("ttSecret").value = "";
-  $("ttUri").value = "Making a secure address for your PC…"; $("ttCopy").disabled = true; $("ttGo").disabled = true;
   $("ttDlg").showModal();
-  const poll = async (first) => {
-    const s = await (await fetch(`/api/tiktok/setup${first ? "?start=1" : ""}`)).json();
-    $("ttKey").placeholder = s.key_hint ? `saved (${s.key_hint}), leave empty to keep` : "";
-    $("ttSecret").placeholder = s.configured ? "saved, leave empty to keep" : "";
-    if (s.redirect_uri) {
-      $("ttUri").value = s.redirect_uri; $("ttCopy").disabled = false; $("ttGo").disabled = false; return;
-    }
-    if (s.tunnel.status === "failed") { $("ttUri").value = ""; $("ttErr").textContent = `Could not make a secure address: ${s.tunnel.error}. Check your internet connection, close this window and try again.`; return; }
-    if (s.tunnel.status === "downloading") $("ttUri").value = "Downloading the secure-address tool (one time)…";
-    if ($("ttDlg").open) ttTimer = setTimeout(() => poll(false), 1000);
-  };
-  clearTimeout(ttTimer); poll(true);
+  startTunnel();
+}
+function startTunnel() {
+  ttReady = false;
+  $("ttUri").value = "Making a secure address for your PC…"; $("ttCopy").disabled = true;
+  $("ttStatus").textContent = "This takes up to a minute the first time.";
+  clearTimeout(ttTimer); pollTunnel(true);
+}
+async function pollTunnel(first) {
+  let s;
+  try { s = await (await fetch(`/api/tiktok/setup${first ? "?start=1" : ""}`)).json(); }
+  catch (e) { $("ttStatus").textContent = "ClipForge isn't answering. Is its black window still open?"; return; }
+  $("ttKey").placeholder = s.key_hint ? `saved (${s.key_hint}), leave empty to keep` : "";
+  $("ttSecret").placeholder = s.configured ? "saved, leave empty to keep" : "";
+  const t = s.tunnel;
+  if (s.redirect_uri) {
+    ttReady = true; $("ttUri").value = s.redirect_uri; $("ttCopy").disabled = false;
+    $("ttStatus").textContent = "Ready."; return;
+  }
+  if (t.status === "failed") {
+    $("ttUri").value = "";
+    $("ttStatus").innerHTML = `<span style="color:#ff8a8a">Could not make the secure address: ${esc(t.error)}</span> <button type="button" class="btn" onclick="startTunnel()">Try again</button>`;
+    return;
+  }
+  $("ttStatus").textContent = t.status === "downloading"
+    ? `Downloading the secure-address tool, one time only… ${t.detail || ""}`
+    : "Making a secure address for your PC…";
+  if ($("ttDlg").open) ttTimer = setTimeout(() => pollTunnel(false), 1000);
 }
 $("ttCopy").onclick = async () => {
   try { await navigator.clipboard.writeText($("ttUri").value); } catch (e) { $("ttUri").select(); document.execCommand("copy"); }
@@ -389,6 +405,10 @@ $("ttCopy").onclick = async () => {
 };
 $("ttGo").onclick = async () => {
   $("ttErr").textContent = "";
+  if (!ttReady) {
+    $("ttErr").textContent = "Wait until the address in step 4 appears (see the message under it), paste it into TikTok, then click Connect TikTok again.";
+    return;
+  }
   const r = await fetch("/api/tiktok/setup", { method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ client_key: $("ttKey").value, client_secret: $("ttSecret").value }) });
   if (!r.ok) { $("ttErr").textContent = (await r.json()).detail; return; }
