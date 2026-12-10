@@ -81,10 +81,14 @@ jobs:
           foreach ($i in 1..60) { Start-Sleep 2; $st = (Invoke-WebRequest http://127.0.0.1:8123/api/tiktok/setup -UseBasicParsing).Content | ConvertFrom-Json; if ($st.redirect_uri -or $st.tunnel.status -eq "failed") { break } }
           "tunnel: $($st.tunnel.status) $($st.redirect_uri) $($st.tunnel.error)" | Tee-Object -Append ../ci/web.txt
           if ($st.redirect_uri) {
-            Start-Sleep 8
             $base = $st.redirect_uri -replace "/auth/tiktok/callback$", ""
-            try { "through the tunnel: $((Invoke-WebRequest "$base/api/accounts" -UseBasicParsing).StatusCode)" | Tee-Object -Append ../ci/web.txt }
-            catch { "through the tunnel: $_" | Tee-Object -Append ../ci/web.txt }
+            $result = "not reached"
+            foreach ($i in 1..18) {   # a new address can take a little while to go live
+              Start-Sleep 10
+              try { $result = "HTTP $((Invoke-WebRequest "$base/api/accounts" -UseBasicParsing).StatusCode) after $($i * 10) s"; break }
+              catch { $result = "$_" ; Clear-DnsClientCache -ErrorAction SilentlyContinue }
+            }
+            "through the tunnel: $result" | Tee-Object -Append ../ci/web.txt
           }
           Stop-Process -Id $p.Id
 
