@@ -117,7 +117,10 @@ jobs:
       - name: Start ClipForge for PC with a finished project (for the PC tab)
         run: |
           python3 -m venv /tmp/pc
-          /tmp/pc/bin/pip install -q -r desktop/requirements.txt > ci/pc-install.log 2>&1 || tail -20 ci/pc-install.log
+          # Only what the server needs to show finished projects (no transcription here: its libraries
+          # may not be built for this Mac's Python yet).
+          /tmp/pc/bin/pip install -q fastapi uvicorn python-multipart python-dotenv qrcode requests numpy \
+            "opencv-python-headless>=4.8,<5" > ci/pc-install.log 2>&1 || { tail -20 ci/pc-install.log; exit 1; }
           CLIP=$(ls ci/clips/*-01.mp4 | head -1); SRT="${CLIP%.mp4}.srt"
           cd desktop
           /tmp/pc/bin/python tests/seed_demo_job.py "$CLIP" "$SRT"
