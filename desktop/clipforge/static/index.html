@@ -23,7 +23,7 @@
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
   h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 14px; }
   label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 6px; }
-  input[type=text], input[type=number], select, textarea {
+  input[type=text], input[type=password], input[type=number], select, textarea {
     width: 100%; background: var(--panel-2); border: 1px solid var(--line); color: var(--text);
     border-radius: 10px; padding: 10px 12px; font: inherit; }
   textarea { resize: vertical; min-height: 64px; }
@@ -82,6 +82,12 @@
   .pubs a { color: var(--good); }
   dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius);
            padding: 22px; width: min(520px, 94vw); }
+  .steps { padding-left: 20px; margin: 12px 0 0; line-height: 1.5; }
+  .steps li { margin-bottom: 12px; }
+  .steps a { color: #9fb4ff; }
+  .copyrow { display: flex; gap: 8px; margin-top: 6px; }
+  .copyrow input { flex: 1; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+  #ttDlg { max-width: 620px; }
   dialog::backdrop { background: rgba(0,0,0,.6); }
   dialog h3 { margin: 0 0 6px; }
   .seg { display: flex; gap: 6px; margin-top: 6px; }
@@ -202,6 +208,31 @@
       <button type="button" class="btn accent" id="pubGo">Publish</button>
     </div>
     <div class="err" id="pubErr"></div>
+  </form>
+</dialog>
+
+<dialog id="ttDlg">
+  <form method="dialog" onsubmit="return false">
+    <h3>Connect TikTok</h3>
+    <div class="meta" id="ttIntro">TikTok needs a free developer registration once. After that, Connect is one click.</div>
+    <ol class="steps">
+      <li>Open <a href="https://developers.tiktok.com/apps/" target="_blank" rel="noopener">developers.tiktok.com</a>, log in with your TikTok account and click <b>Connect an app</b> (any name, e.g. ClipForge).</li>
+      <li>Switch the app to <b>Sandbox</b>, and under <b>Target users</b> add your own TikTok account.</li>
+      <li>Add the products <b>Login Kit</b> and <b>Content Posting API</b> (turn on <b>Direct Post</b>). Tick the scopes <code>user.info.basic</code>, <code>video.upload</code>, <code>video.publish</code>.</li>
+      <li>Under <b>Login Kit → Redirect URI</b>, paste this address:
+        <div class="copyrow"><input type="text" id="ttUri" readonly value="Making a secure address for your PC…"><button type="button" class="btn" id="ttCopy" disabled>Copy</button></div>
+        <div class="note" id="ttUriNote">This address changes each time you open this window, so paste it again if you ever reconnect.</div>
+      </li>
+      <li>Copy the <b>Client key</b> and <b>Client secret</b> from TikTok into these boxes:
+        <label for="ttKey">Client key</label><input type="text" id="ttKey" autocomplete="off">
+        <label for="ttSecret">Client secret</label><input type="password" id="ttSecret" autocomplete="off">
+      </li>
+    </ol>
+    <div class="actions" style="margin-top:18px">
+      <button type="button" class="btn" onclick="$('ttDlg').close()">Cancel</button>
+      <button type="button" class="btn accent" id="ttGo" disabled>Connect TikTok</button>
+    </div>
+    <div class="err" id="ttErr"></div>
   </form>
 </dialog>
 
@@ -327,12 +358,42 @@ async function loadAccounts() {
   $("accounts").innerHTML = ["youtube", "tiktok"].map((p) => {
     const a = accts[p];
     let right, desc;
-    if (!a.configured) { desc = "Not set up (see README)"; right = ""; }
+    if (p === "tiktok" && !a.connected) { desc = a.configured ? "Not connected" : "Not set up yet"; right = `<button class="btn accent" onclick="openTikTok()">Connect</button>`; }
+    else if (!a.configured) { desc = "Not set up (see README)"; right = ""; }
     else if (a.connected) { desc = a.name ? `Connected as ${esc(a.name)}` : "Connected"; right = `<button class="btn" onclick="disconnect('${p}')">Disconnect</button>`; }
     else { desc = "Not connected"; right = `<a class="btn accent" href="/auth/${p}/start">Connect</a>`; }
     return `<div class="acct"><div><div class="n">${PLAT[p]}</div><div class="d">${desc}</div></div>${right}</div>`;
   }).join("");
 }
+let ttTimer = null;
+async function openTikTok() {
+  $("ttErr").textContent = ""; $("ttKey").value = ""; $("ttSecret").value = "";
+  $("ttUri").value = "Making a secure address for your PC…"; $("ttCopy").disabled = true; $("ttGo").disabled = true;
+  $("ttDlg").showModal();
+  const poll = async (first) => {
+    const s = await (await fetch(`/api/tiktok/setup${first ? "?start=1" : ""}`)).json();
+    $("ttKey").placeholder = s.key_hint ? `saved (${s.key_hint}), leave empty to keep` : "";
+    $("ttSecret").placeholder = s.configured ? "saved, leave empty to keep" : "";
+    if (s.redirect_uri) {
+      $("ttUri").value = s.redirect_uri; $("ttCopy").disabled = false; $("ttGo").disabled = false; return;
+    }
+    if (s.tunnel.status === "failed") { $("ttUri").value = ""; $("ttErr").textContent = `Could not make a secure address: ${s.tunnel.error}. Check your internet connection, close this window and try again.`; return; }
+    if (s.tunnel.status === "downloading") $("ttUri").value = "Downloading the secure-address tool (one time)…";
+    if ($("ttDlg").open) ttTimer = setTimeout(() => poll(false), 1000);
+  };
+  clearTimeout(ttTimer); poll(true);
+}
+$("ttCopy").onclick = async () => {
+  try { await navigator.clipboard.writeText($("ttUri").value); } catch (e) { $("ttUri").select(); document.execCommand("copy"); }
+  $("ttCopy").textContent = "Copied"; setTimeout(() => ($("ttCopy").textContent = "Copy"), 1500);
+};
+$("ttGo").onclick = async () => {
+  $("ttErr").textContent = "";
+  const r = await fetch("/api/tiktok/setup", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ client_key: $("ttKey").value, client_secret: $("ttSecret").value }) });
+  if (!r.ok) { $("ttErr").textContent = (await r.json()).detail; return; }
+  location.href = "/auth/tiktok/start";
+};
 async function disconnect(p) { await fetch(`/auth/${p}/disconnect`, { method: "POST" }); loadAccounts(); }
 
 let pub = { job: null, clip: null, platform: null, mode: "direct", creator: null };

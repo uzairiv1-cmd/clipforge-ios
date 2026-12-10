@@ -31,6 +31,9 @@ def main(argv: list[str] | None = None) -> None:
 
             threading.Timer(2.5, webbrowser.open, [f"http://localhost:{a.port}"]).start()
         print(f"\n  ClipForge is running at http://localhost:{a.port}  (close this window to stop it)\n")
+        import os
+
+        os.environ["CLIPFORGE_PORT"] = str(a.port)
         uvicorn.run("clipforge.server:app", host=a.host, port=a.port)
         return
 

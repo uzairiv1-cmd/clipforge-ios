@@ -101,15 +101,11 @@ Things to know:
 
 ### TikTok
 
-1. At [developers.tiktok.com](https://developers.tiktok.com/), create an app and add the **Login Kit** and **Content Posting API** products. Turn on **Direct Post**.
-2. Request the scopes `user.info.basic`, `video.publish` and `video.upload`.
-3. Register the redirect URI `<CLIPFORGE_PUBLIC_URL>/auth/tiktok/callback`. TikTok requires an **https** redirect URI, so for local use run a tunnel and set `CLIPFORGE_PUBLIC_URL` to the tunnel address:
-   ```bash
-   cloudflared tunnel --url http://localhost:8000     # or: ngrok http 8000
-   # then in .env: CLIPFORGE_PUBLIC_URL=https://<your-tunnel>.trycloudflare.com
-   ```
-   Open the app through that https address when you connect TikTok.
-4. Put the client key and secret in `.env`, then click **Connect** next to TikTok.
+Click **Connect** next to TikTok in the app. A window walks you through TikTok's free developer registration
+(about 10 minutes, once) and shows the exact address to paste into TikTok. ClipForge makes a temporary secure
+(https) address for your PC by itself, because TikTok requires one; nothing else to install. Paste the
+**Client key** and **Client secret** into the window and click **Connect TikTok**. That's all: the codes are saved
+in `.env`, and the secure address closes once you're connected.
 
 Things to know:
 - **Until TikTok audits your app, posts can only be private ("Only me")**, and only to the accounts you've added as testers. Submit the app for review to post publicly.

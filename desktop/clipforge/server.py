@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import threading
@@ -21,6 +22,7 @@ from fastapi.staticfiles import StaticFiles  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
 from . import publish as pub  # noqa: E402
+from . import tunnel  # noqa: E402
 from .pipeline import Options, run  # noqa: E402
 from .selector import ENGINES, claude_configured, ollama_status  # noqa: E402
 from .transcribe import gpu_available  # noqa: E402
@@ -212,8 +214,43 @@ def tiktok_creator():
         raise HTTPException(400, str(e)) from e
 
 
+def _port() -> int:
+    return int(os.environ.get("CLIPFORGE_PORT", "8000"))
+
+
+def _home(query: str) -> str:
+    """After TikTok sign-in the browser is on the temporary secure address: send it back to the usual one."""
+    return f"http://localhost:{_port()}/?{query}"
+
+
+class TikTokKeys(BaseModel):
+    client_key: str = ""
+    client_secret: str = ""
+
+
+@app.get("/api/tiktok/setup")
+def tiktok_setup_state(start: bool = False):
+    if start:
+        tunnel.start(_port())
+    t = tunnel.state()
+    return {"tunnel": t, "redirect_uri": f"{t['url']}/auth/tiktok/callback" if t["url"] else None,
+            "configured": pub.tiktok_configured(), "key_hint": pub.accounts()["tiktok"]["key_hint"]}
+
+
+@app.post("/api/tiktok/setup")
+def tiktok_setup_save(body: TikTokKeys):
+    if not body.client_key.strip() and not pub.tiktok_configured():
+        raise HTTPException(400, "Paste the Client key and Client secret from TikTok.")
+    if bool(body.client_key.strip()) != bool(body.client_secret.strip()):
+        raise HTTPException(400, "Paste both the Client key and the Client secret.")
+    pub.save_tiktok_keys(body.client_key, body.client_secret)
+    return {"ok": True}
+
+
 @app.get("/auth/{platform}/start")
 def auth_start(platform: str):
+    if platform == "tiktok" and not tunnel.wait(5):
+        return RedirectResponse("/?auth_error=tiktok:The secure address isn't ready yet. Click Connect again.")
     try:
         url = pub.youtube_auth_url() if platform == "youtube" else pub.tiktok_auth_url() if platform == "tiktok" else None
     except pub.PublishError as e:
@@ -226,21 +263,23 @@ def auth_start(platform: str):
 @app.get("/auth/{platform}/callback")
 def auth_callback(platform: str, request: Request, state: str = "", code: str = "", error: str = "",
                   error_description: str = ""):
+    home = (lambda q: _home(q)) if platform == "tiktok" else (lambda q: f"/?{q}")
     if error:
-        return RedirectResponse(f"/?auth_error={platform}:{error_description or error}")
+        return RedirectResponse(home(f"auth_error={platform}:{error_description or error}"))
     try:
         if platform == "youtube":
             # Rebuild the URL on the public base so it matches the registered redirect URI.
             pub.youtube_finish_auth(f"{pub.redirect_uri('youtube')}?{request.url.query}", state)
         elif platform == "tiktok":
             pub.tiktok_finish_auth(code, state)
+            threading.Timer(5, tunnel.stop).start()   # not needed any more
         else:
             raise HTTPException(404)
     except pub.PublishError as e:
-        return RedirectResponse(f"/?auth_error={platform}:{e}")
+        return RedirectResponse(home(f"auth_error={platform}:{e}"))
     except Exception as e:  # noqa: BLE001
-        return RedirectResponse(f"/?auth_error={platform}:{type(e).__name__}: {e}")
-    return RedirectResponse(f"/?connected={platform}")
+        return RedirectResponse(home(f"auth_error={platform}:{type(e).__name__}: {e}"))
+    return RedirectResponse(home(f"connected={platform}"))
 
 
 @app.post("/auth/{platform}/disconnect")

@@ -218,7 +218,7 @@ def publish_youtube(req: PostRequest, progress=lambda msg: None) -> dict:
 TT_AUTH = "https://www.tiktok.com/v2/auth/authorize/"
 TT_API = "https://open.tiktokapis.com/v2"
 TT_SCOPES = "user.info.basic,video.publish,video.upload"
-_pending_states: dict[str, float] = {}
+_pending_states: dict[str, tuple[float, str]] = {}
 
 MB = 1024 * 1024
 TT_MIN_CHUNK, TT_MAX_CHUNK = 5 * MB, 64 * MB
@@ -234,13 +234,34 @@ def _tt_keys() -> tuple[str, str]:
     return os.environ["TIKTOK_CLIENT_KEY"], os.environ["TIKTOK_CLIENT_SECRET"]
 
 
+def tiktok_redirect_uri() -> str:
+    """TikTok only returns to https addresses: use the temporary secure address while connecting."""
+    from . import tunnel
+
+    url = tunnel.state()["url"]
+    return f"{url}/auth/tiktok/callback" if url else redirect_uri("tiktok")
+
+
+def save_tiktok_keys(key: str, secret: str) -> None:
+    """Remembers the app's codes in the .env file next to the app."""
+    from dotenv import set_key
+
+    env = Path(".env").resolve()
+    env.touch(exist_ok=True)
+    for name, value in (("TIKTOK_CLIENT_KEY", key.strip()), ("TIKTOK_CLIENT_SECRET", secret.strip())):
+        if value:
+            set_key(str(env), name, value, quote_mode="never")
+            os.environ[name] = value
+
+
 def tiktok_auth_url() -> str:
     key, _ = _tt_keys()
     state = secrets.token_urlsafe(24)
-    _pending_states[state] = time.time()
+    uri = tiktok_redirect_uri()
+    _pending_states[state] = (time.time(), uri)
     return TT_AUTH + "?" + urlencode({
         "client_key": key, "scope": TT_SCOPES, "response_type": "code",
-        "redirect_uri": redirect_uri("tiktok"), "state": state,
+        "redirect_uri": uri, "state": state,
     })
 
 
@@ -257,12 +278,12 @@ def _tt_token_request(data: dict) -> dict:
 
 
 def tiktok_finish_auth(code: str, state: str) -> None:
-    started = _pending_states.pop(state, None)
+    started, uri = _pending_states.pop(state, (None, None))
     if not started or time.time() - started > 900:
         raise PublishError("TikTok sign-in expired or was not started here. Try connecting again.")
     key, secret = _tt_keys()
     tok = _tt_token_request({"client_key": key, "client_secret": secret, "code": code,
-                             "grant_type": "authorization_code", "redirect_uri": redirect_uri("tiktok")})
+                             "grant_type": "authorization_code", "redirect_uri": uri})
     _save_token("tiktok", tok)
 
 
@@ -403,7 +424,9 @@ def accounts() -> dict:
     out["youtube"] = {"configured": youtube_configured(), "connected": bool(yt),
                       "name": (yt or {}).get("_channel", {}).get("name") if yt else None}
     tt = _load_token("tiktok")
-    out["tiktok"] = {"configured": tiktok_configured(), "connected": bool(tt), "name": None}
+    key = os.environ.get("TIKTOK_CLIENT_KEY", "")
+    out["tiktok"] = {"configured": tiktok_configured(), "connected": bool(tt), "name": None,
+                     "key_hint": (key[:4] + "…" + key[-3:]) if len(key) > 8 else ""}
     return out
 
 
