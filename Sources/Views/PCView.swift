@@ -38,7 +38,8 @@ struct PCView: View {
             .task {
                 while !Task.isCancelled {
                     await pc.refresh()
-                    if Demo.screen?.hasPrefix("pc-") == true, path.isEmpty, let first = pc.jobs.first { path = [first.id] }
+                    if Demo.screen == "pc-new", !showNew, pc.state == .connected { showNew = true }
+                    if Demo.screen == "pc-job" || Demo.screen == "pc-clip", path.isEmpty, let first = pc.jobs.first { path = [first.id] }
                     let busy = pc.jobs.contains(where: \.isBusy)
                     try? await Task.sleep(for: .seconds(busy ? 2 : 6))
                 }
@@ -202,6 +203,8 @@ struct PCNewView: View {
     @State private var pc = PCLink.shared
     @State private var link = ""
     @State private var settings = ProjectSettings()
+    @State private var look = PCLook.saved
+    @State private var previewImage: UIImage?
     @State private var busy = false
     @State private var error: String?
 
@@ -231,16 +234,57 @@ struct PCNewView: View {
                     Stepper("Longest: \(Int(settings.maxLength)) s", value: $settings.maxLength, in: 15...180, step: 5)
                         .onChange(of: settings.maxLength) { _, v in if settings.minLength > v - 10 { settings.minLength = max(5, v - 10) } }
                 }
-                Section("Look") {
+                Section {
+                    HStack(alignment: .top, spacing: 14) {
+                        Group {
+                            if let previewImage {
+                                Image(uiImage: previewImage).resizable().scaledToFit()
+                            } else {
+                                ZStack { Theme.panel; ProgressView() }
+                            }
+                        }
+                        .frame(width: 96, height: 170)
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        VStack(alignment: .leading, spacing: 10) {
+                            Picker("Style", selection: $look.preset) {
+                                ForEach(PCLook.presets, id: \.id) { Text($0.name).tag($0.id) }
+                            }
+                            .pickerStyle(.menu)
+                            .labelsHidden()
+                            ColorPicker("Highlight", selection: highlightBinding, supportsOpacity: false)
+                            Picker("Position", selection: positionBinding) {
+                                Text("Style's own").tag("")
+                                ForEach(PCLook.positions, id: \.id) { Text($0.name).tag($0.id) }
+                            }
+                            .pickerStyle(.menu)
+                        }
+                    }
+                    Toggle("Animated captions", isOn: $settings.captions)
+                    Toggle("Hook title at the top", isOn: $look.hookTitle)
+                    Toggle("Progress bar", isOn: $look.progressBar)
+                } header: {
+                    Text("Caption style")
+                } footer: {
+                    Text("More choices (fonts, outline, words at once…) are in ClipForge on the PC.")
+                }
+                Section("Format") {
+                    Picker("Shape", selection: $look.aspect) {
+                        ForEach(PCLook.aspects, id: \.id) { Text($0.name).tag($0.id) }
+                    }
                     Picker("Framing", selection: $settings.mode) {
                         ForEach(ReframeMode.allCases) { Text($0.label).tag($0) }
                     }
-                    Toggle("Animated captions", isOn: $settings.captions)
                     TextField("Focus (optional), e.g. money advice, funny moments", text: $settings.focus, axis: .vertical)
                 }
             }
             .navigationTitle("Make clips on \(pc.name)")
             .navigationBarTitleDisplayMode(.inline)
+            .onChange(of: look.preset) { _, _ in look.highlight = nil; look.position = nil }
+            .task(id: look) {
+                PCLook.saved = look
+                try? await Task.sleep(for: .milliseconds(300))
+                if let data = try? await pc.preview(look), let image = UIImage(data: data) { previewImage = image }
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
@@ -255,11 +299,36 @@ struct PCNewView: View {
         busy = true
         defer { busy = false }
         do {
-            _ = try await pc.makeClips(link: link, settings: settings)
+            _ = try await pc.makeClips(link: link, settings: settings, look: look)
             dismiss()
         } catch {
             self.error = PCLink.explain(error)
         }
+    }
+
+    private var highlightBinding: Binding<Color> {
+        Binding(
+            get: { Color(hex: look.highlightOrDefault) },
+            set: { look.highlight = $0.hexString }
+        )
+    }
+
+    private var positionBinding: Binding<String> {
+        Binding(get: { look.position ?? "" }, set: { look.position = $0.isEmpty ? nil : $0 })
+    }
+}
+
+extension Color {
+    init(hex: String) {
+        let v = Int(hex.dropFirst(), radix: 16) ?? 0xFFE500
+        self.init(red: Double((v >> 16) & 0xFF) / 255, green: Double((v >> 8) & 0xFF) / 255, blue: Double(v & 0xFF) / 255)
+    }
+
+    var hexString: String {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        UIColor(self).getRed(&r, green: &g, blue: &b, alpha: &a)
+        func byte(_ x: CGFloat) -> Int { max(0, min(255, Int((x * 255).rounded()))) }
+        return String(format: "#%02X%02X%02X", byte(r), byte(g), byte(b))
     }
 }
 

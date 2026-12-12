@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Callable
 
 from . import media, subtitles, transcribe as stt
-from .captions import CaptionStyle, build_ass
+from .captions import Look, build_ass
 from .render import render_clip
 from .selector import select_clips
 
@@ -26,7 +26,7 @@ class Options:
     instructions: str = ""
     use_claude: bool | None = None  # legacy switch; prefer `engine`
     engine: str = "auto"            # auto | claude | local | heuristic
-    caption_style: CaptionStyle = field(default_factory=CaptionStyle)
+    look: Look = field(default_factory=Look)    # caption style, extras and output shape
 
 
 Progress = Callable[[str, float], None]
@@ -98,17 +98,24 @@ def run(source: str, work_dir: Path, opts: Options, progress: Progress | None = 
         p(f"Rendering clip {n}/{len(clips)}: {c.title}", base)
         name = f"{n:02d}-{_slug(c.title)}"
         out = clip_dir / f"{name}.mp4"
+        look = opts.look
+        # Optional breathing room before and after the moment, kept inside the video.
+        start = max(0.0, c.start - look.pad_before)
+        end = min(info.duration, c.end + look.pad_after) if info.duration else c.end + look.pad_after
+        width, height = look.size_px()
         ass = None
-        if opts.captions:
-            ass = build_ass(stt.words_between(transcript, c.start, c.end), c.start, c.end,
-                            clip_dir / f"{name}.ass", style=opts.caption_style)
-        used = render_clip(video, info, c.start, c.end, out, ass, opts.mode,
-                           log=lambda m: p(f"Clip {n}: {m}", base))
-        thumb = media.thumbnail(out, clip_dir / f"{name}.jpg", at=min(1.0, c.duration / 2))
-        words = stt.words_between(transcript, c.start, c.end)
+        if opts.captions or look.hook_title or look.progress_bar:
+            ass = build_ass(stt.words_between(transcript, start, end), start, end, clip_dir / f"{name}.ass",
+                            width=width, height=height, style=look, captions=opts.captions, title=c.title)
+        used = render_clip(video, info, start, end, out, ass, opts.mode,
+                           log=lambda m: p(f"Clip {n}: {m}", base), size=(width, height), quality=look.quality)
+        thumb = media.thumbnail(out, clip_dir / f"{name}.jpg", at=min(1.0, (end - start) / 2))
+        words = stt.words_between(transcript, start, end)
         srt = clip_dir / f"{name}.srt"
-        srt.write_text(subtitles.srt(subtitles.cues(words, c.start, c.end)), encoding="utf-8")
+        srt.write_text(subtitles.srt(subtitles.cues(words, start, end)), encoding="utf-8")
         results.append(c.to_dict() | {
+            "start": round(start, 3), "end": round(end, 3), "duration": round(end - start, 3),
+            "size": f"{width}x{height}",
             "subtitles": f"clips/{srt.name}",
             "file": f"clips/{out.name}", "thumbnail": f"clips/{thumb.name}",
             "captions": f"clips/{ass.name}" if ass else None, "reframe": used,

@@ -54,6 +54,12 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--heuristic", action="store_true", help="Skip AI; use the built-in scorer")
     ap.add_argument("--engine", default="auto", choices=["auto", "claude", "local", "heuristic"],
                     help="Who picks the clips: Claude (API key), local AI (Ollama), or the built-in scorer")
+    from .captions import ASPECTS, PRESETS, make_look
+
+    ap.add_argument("--style", default="bold", choices=list(PRESETS), help="Caption style")
+    ap.add_argument("--aspect", default="9:16", choices=list(ASPECTS), help="Shape of the clips")
+    ap.add_argument("--hook-title", action="store_true", help="Show the clip's title at the top at first")
+    ap.add_argument("--progress-bar", action="store_true", help="Show a progress bar at the bottom")
     a = ap.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
@@ -61,6 +67,7 @@ def main(argv: list[str] | None = None) -> None:
         num_clips=a.num_clips, min_len=a.min_len, max_len=a.max_len, mode=a.mode,
         captions=not a.no_captions, whisper_model=a.whisper, language=a.language,
         instructions=a.prompt, engine="heuristic" if a.heuristic else a.engine,
+        look=make_look(a.style, aspect=a.aspect, hook_title=a.hook_title, progress_bar=a.progress_bar),
     )
     m = run(a.source, Path(a.out), opts)
     print(f"\n{len(m['clips'])} clips written to {Path(a.out).resolve() / 'clips'} (selection: {m['method']})")

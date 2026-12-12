@@ -172,7 +172,7 @@ struct NewProjectView: View {
         sendingToPC = true
         defer { sendingToPC = false }
         do {
-            _ = try await pc.makeClips(link: link, settings: settings)
+            _ = try await pc.makeClips(link: link, settings: settings, look: PCLook.saved)
             pc.openPCTab = true
             dismiss()
         } catch {

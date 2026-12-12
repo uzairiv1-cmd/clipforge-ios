@@ -96,6 +96,16 @@
   dialog h3 { margin: 0 0 6px; }
   .seg { display: flex; gap: 6px; margin-top: 6px; }
   .seg button { flex: 1; } .seg button.on { border-color: var(--accent); color: var(--accent); }
+  details.look { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 12px; }
+  details.look summary { cursor: pointer; font-weight: 700; }
+  .lookwrap { display: grid; grid-template-columns: 120px 1fr; gap: 12px; align-items: start; }
+  .preview img { width: 120px; border-radius: 10px; border: 1px solid var(--line); background: #222; display: block; min-height: 60px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  input[type=color] { width: 100%; height: 34px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); padding: 2px; cursor: pointer; }
+  input[type=color].mini { width: 34px; height: 24px; margin-left: 6px; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .checks .check { margin-top: 8px; }
   .note { font-size: 12px; color: var(--muted); margin-top: 10px; }
   .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--panel-2);
            border: 1px solid var(--line); padding: 10px 16px; border-radius: 10px; font-size: 14px; }
@@ -156,6 +166,55 @@
       <textarea id="instr" placeholder="e.g. funny moments, money advice, hot takes"></textarea>
 
       <label class="check"><input type="checkbox" id="captions" checked> Animated captions</label>
+
+      <details class="look" id="lookBox" open>
+        <summary>Style and format</summary>
+        <div class="lookwrap">
+          <div class="preview"><img id="lookImg" alt="Preview of the caption style"><div class="meta" id="lookMsg"></div></div>
+          <div class="lookfields">
+            <label for="lk_preset">Caption style</label>
+            <select id="lk_preset"></select>
+            <div class="row3">
+              <div><label for="lk_color">Text</label><input type="color" id="lk_color" data-k="color"></div>
+              <div><label for="lk_highlight">Highlight</label><input type="color" id="lk_highlight" data-k="highlight"></div>
+              <div><label for="lk_outline">Outline</label><input type="color" id="lk_outline" data-k="outline"></div>
+            </div>
+            <label for="lk_size">Size</label><input type="range" id="lk_size" data-k="size" min="40" max="160" step="2">
+          </div>
+        </div>
+        <label for="lk_font">Font</label><select id="lk_font" data-k="font"></select>
+        <div class="row2">
+          <div><label for="lk_highlight_style">Spoken word shows as</label>
+            <select id="lk_highlight_style" data-k="highlight_style"><option value="color">Colored word</option><option value="box">Box behind the word</option><option value="none">No highlight</option></select></div>
+          <div><label for="lk_outline_width">Outline thickness</label><input type="range" id="lk_outline_width" data-k="outline_width" min="0" max="16"></div>
+        </div>
+        <div class="row2">
+          <div><label for="lk_position">Position</label>
+            <select id="lk_position" data-k="position"><option value="top">Top</option><option value="upper">Upper third</option><option value="middle">Middle</option><option value="lower">Lower third</option><option value="bottom">Bottom</option></select></div>
+          <div><label for="lk_max_words">Words at once</label><input type="number" id="lk_max_words" data-k="max_words" min="1" max="8"></div>
+        </div>
+        <div class="checks">
+          <label class="check"><input type="checkbox" id="lk_uppercase" data-k="uppercase"> ALL CAPS</label>
+          <label class="check"><input type="checkbox" id="lk_pop" data-k="pop"> Pop animation</label>
+          <label class="check"><input type="checkbox" id="lk_shadow" data-k="shadow"> Shadow</label>
+          <label class="check"><input type="checkbox" id="lk_hook_title" data-k="hook_title"> Hook title at the top</label>
+          <label class="check"><input type="checkbox" id="lk_progress_bar" data-k="progress_bar"> Progress bar <input type="color" id="lk_bar_color" data-k="bar_color" class="mini"></label>
+        </div>
+        <label for="lk_aspect">Shape</label>
+        <select id="lk_aspect" data-k="aspect"><option value="9:16">9:16 for Shorts, TikTok, Reels</option><option value="4:5">4:5 for the Instagram feed</option><option value="1:1">1:1 square</option><option value="16:9">16:9 widescreen</option></select>
+        <div class="row2">
+          <div><label for="lk_resolution">Resolution</label>
+            <select id="lk_resolution" data-k="resolution"><option value="1080">1080p</option><option value="720">720p (smaller)</option></select></div>
+          <div><label for="lk_quality">Quality</label>
+            <select id="lk_quality" data-k="quality"><option value="fast">Fast</option><option value="balanced">Balanced</option><option value="best">Best (slower)</option></select></div>
+        </div>
+        <div class="row2">
+          <div><label for="lk_pad_before">Extra seconds before</label><input type="number" id="lk_pad_before" data-k="pad_before" min="0" max="5" step="0.5"></div>
+          <div><label for="lk_pad_after">Extra seconds after</label><input type="number" id="lk_pad_after" data-k="pad_after" min="0" max="5" step="0.5"></div>
+        </div>
+        <button type="button" class="btn" id="lk_reset" style="margin-top:12px">Reset to the style's defaults</button>
+      </details>
+
       <button class="primary" id="go" type="submit">Generate clips</button>
     </form>
 
@@ -286,6 +345,7 @@ $("form").onsubmit = async (ev) => {
   fd.append("engine", $("engine").value);
   fd.append("instructions", $("instr").value);
   fd.append("captions", $("captions").checked);
+  fd.append("look", JSON.stringify(currentLook()));
   $("go").disabled = true; $("go").textContent = "Uploading…";
   try {
     const r = await fetch("/api/jobs", { method: "POST", body: fd });
@@ -540,6 +600,63 @@ async function loadAI() {
   } catch (e) { $("aiStatus").textContent = ""; }
 }
 
+// ---- Style and format: presets, controls, live preview, remembered between visits ----
+let LOOKS = null;
+const lookInputs = () => [...document.querySelectorAll("[data-k]")];
+function currentLook() {
+  const look = { preset: $("lk_preset").value };
+  for (const el of lookInputs()) {
+    const k = el.dataset.k;
+    look[k] = el.type === "checkbox" ? el.checked : (el.type === "range" || el.type === "number" || k === "resolution") ? Number(el.value) : el.value;
+  }
+  return look;
+}
+function showLook(look) {
+  for (const el of lookInputs()) {
+    const v = look[el.dataset.k];
+    if (v === undefined) continue;
+    if (el.type === "checkbox") el.checked = !!v; else el.value = String(v).toUpperCase().startsWith("#") ? String(v).toLowerCase() : v;
+  }
+}
+let previewTimer = null, previewURL = null;
+function refreshPreview() {
+  localStorage.setItem("cf.look", JSON.stringify(currentLook()));
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(async () => {
+    try {
+      const r = await fetch("/api/preview", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ look: currentLook(), captions: $("captions").checked }) });
+      if (!r.ok) throw new Error();
+      if (previewURL) URL.revokeObjectURL(previewURL);
+      previewURL = URL.createObjectURL(await r.blob());
+      $("lookImg").src = previewURL; $("lookMsg").textContent = "";
+    } catch (e) { $("lookMsg").textContent = "Preview unavailable"; }
+  }, 250);
+}
+async function initLooks() {
+  LOOKS = await (await fetch("/api/looks")).json();
+  $("lk_font").innerHTML = LOOKS.fonts.map((f) => `<option>${esc(f)}</option>`).join("");
+  $("lk_preset").innerHTML = LOOKS.presets.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join("");
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem("cf.look") || "null"); } catch (e) { }
+  const preset = LOOKS.presets.find((p) => p.id === saved?.preset) || LOOKS.presets[0];
+  $("lk_preset").value = preset.id;
+  showLook(preset.look);
+  if (saved) showLook(saved);
+  refreshPreview();
+}
+$("lk_preset").onchange = () => {
+  // A new style keeps the format choices (shape, size, quality, extras) and replaces the caption look.
+  const keep = ["aspect", "resolution", "quality", "pad_before", "pad_after", "hook_title", "progress_bar", "bar_color"];
+  const cur = currentLook(), p = LOOKS.presets.find((x) => x.id === $("lk_preset").value);
+  showLook(p.look); keep.forEach((k) => { const el = lookInputs().find((e) => e.dataset.k === k); if (el) showLook({ [k]: cur[k] }); });
+  refreshPreview();
+};
+$("lk_reset").onclick = () => { showLook(LOOKS.presets.find((x) => x.id === $("lk_preset").value).look); refreshPreview(); };
+lookInputs().forEach((el) => el.addEventListener("input", refreshPreview));
+$("captions").addEventListener("change", refreshPreview);
+
+initLooks();
 loadAI();
 loadAccounts();
 loadJobs();

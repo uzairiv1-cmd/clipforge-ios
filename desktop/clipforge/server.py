@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+from dataclasses import asdict
 import re
 import shutil
 import threading
@@ -17,13 +18,15 @@ from dotenv import load_dotenv
 load_dotenv()
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile  # noqa: E402
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse  # noqa: E402
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
 from . import publish as pub  # noqa: E402
 from . import pairing, tunnel  # noqa: E402
+from .captions import ASPECTS, FONTS, HIGHLIGHTS, POSITIONS, PRESET_NAMES, PRESETS, QUALITIES, Look, make_look  # noqa: E402
 from .pipeline import Options, run  # noqa: E402
+from .preview import preview_png  # noqa: E402
 from .selector import ENGINES, claude_configured, ollama_status  # noqa: E402
 from .transcribe import gpu_available  # noqa: E402
 
@@ -37,7 +40,7 @@ app = FastAPI(title="ClipForge")
 # What other devices may use. This PC can use everything; a paired iPhone (with the pairing code) can see and
 # make projects and fetch their files; the internet, through the temporary TikTok address, only the page
 # TikTok sends you back to.
-PHONE_PATHS = ("/api/hello", "/api/jobs", "/files/")
+PHONE_PATHS = ("/api/hello", "/api/jobs", "/files/", "/api/looks", "/api/preview")
 TUNNEL_HEADERS = ("cf-ray", "cf-connecting-ip", "x-forwarded-for", "x-forwarded-host", "forwarded")
 
 
@@ -116,6 +119,7 @@ async def create_job(
     whisper_model: str = Form("small"),
     instructions: str = Form(""),
     engine: str = Form("auto"),
+    look: str = Form(""),
 ):
     if not url and not (file and file.filename):
         raise HTTPException(400, "Provide a video URL or upload a file.")
@@ -136,13 +140,48 @@ async def create_job(
         source, label = url.strip(), url.strip()
     opts = Options(num_clips=max(1, min(num_clips, 30)), min_len=min_len, max_len=max_len,
                    mode=mode, captions=captions, whisper_model=whisper_model, instructions=instructions,
-                   engine=engine if engine in ENGINES else "auto")
+                   engine=engine if engine in ENGINES else "auto", look=_parse_look(look))
     job = {"id": job_id, "label": label, "status": "queued", "progress": 0.0, "message": "Queued",
            "created": time.time(), "log": [], "result": None, "error": None}
     jobs[job_id] = job
     _save(job)
     queue.put((job_id, source, opts))
     return job
+
+
+def _parse_look(text: str) -> Look:
+    """The look sent by the web app or the iPhone app: {"preset": "boxed", "highlight": "#FF0000", ...}."""
+    try:
+        data = json.loads(text) if text else {}
+    except ValueError:
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
+    try:
+        known = set(Look.__dataclass_fields__)
+        return make_look(str(data.pop("preset", "bold")), **{k: v for k, v in data.items() if k in known})
+    except (TypeError, ValueError):
+        return make_look()
+
+
+@app.get("/api/looks")
+def looks():
+    """Presets and choices, for the web app's and the iPhone app's style pickers."""
+    return {"presets": [{"id": k, "name": PRESET_NAMES[k], "look": asdict(make_look(k))} for k in PRESETS],
+            "fonts": list(FONTS), "positions": list(POSITIONS), "aspects": list(ASPECTS),
+            "qualities": list(QUALITIES), "highlight_styles": list(HIGHLIGHTS)}
+
+
+class PreviewBody(BaseModel):
+    look: dict = {}
+    captions: bool = True
+
+
+@app.post("/api/preview")
+def preview(body: PreviewBody):
+    """A still of the chosen look, drawn by the same caption renderer as the clips."""
+    look = _parse_look(json.dumps(body.look))
+    return Response(preview_png(look, body.captions), media_type="image/png")
 
 
 @app.get("/api/jobs")

@@ -62,7 +62,7 @@ jobs:
 
       - name: Turn it into clips (transcribe, pick, reframe, caption, subtitles)
         run: |
-          & $env:PY -m clipforge talk.mp4 -o out -n 2 --min 10 --max 30 --whisper base --engine heuristic *>&1 | Tee-Object ../ci/run.log
+          & $env:PY -m clipforge talk.mp4 -o out -n 2 --min 10 --max 30 --whisper base --engine heuristic --style boxed --hook-title --progress-bar *>&1 | Tee-Object ../ci/run.log
           if ($LASTEXITCODE -ne 0) { exit 1 }
           New-Item -ItemType Directory -Force ../ci/out | Out-Null
           Copy-Item out/clips.json, out/transcript.txt, out/subtitles.srt ../ci/out/

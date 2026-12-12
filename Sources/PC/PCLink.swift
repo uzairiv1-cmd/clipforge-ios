@@ -142,7 +142,7 @@ final class PCLink {
     }
 
     /// Asks the PC to download a video from a link (YouTube and others) and make clips from it.
-    func makeClips(link: String, settings: ProjectSettings) async throws -> PCJob {
+    func makeClips(link: String, settings: ProjectSettings, look: PCLook = PCLook()) async throws -> PCJob {
         guard let pair else { throw Problem("Connect your PC first.") }
         var req = URLRequest(url: pair.baseURL.appending(path: "api/jobs"))
         req.httpMethod = "POST"
@@ -157,6 +157,7 @@ final class PCLink {
             ("mode", settings.mode.rawValue),
             ("captions", settings.captions ? "true" : "false"),
             ("instructions", settings.focus),
+            ("look", look.json),
         ]
         var body = Data()
         for (name, value) in fields {
@@ -168,6 +169,19 @@ final class PCLink {
         let job: PCJob = try await send(req)
         await refresh()
         return job
+    }
+
+    /// A still of the look, drawn by the PC with the same renderer as the clips.
+    func preview(_ look: PCLook) async throws -> Data {
+        guard let pair else { throw Problem("Connect your PC first.") }
+        var req = URLRequest(url: pair.baseURL.appending(path: "api/preview"))
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue("Bearer \(pair.token)", forHTTPHeaderField: "Authorization")
+        req.httpBody = Data("{\"look\": \(look.json)}".utf8)
+        let (data, response) = try await session.data(for: req)
+        try Self.check(response, data: data)
+        return data
     }
 
     func delete(_ id: String) async throws {
@@ -259,5 +273,50 @@ struct AnyCodable: Codable {
     func encode(to encoder: Encoder) throws {
         var c = encoder.singleValueContainer()
         try c.encodeNil()
+    }
+}
+
+/// Style and format for clips made on the PC (see desktop/clipforge/captions.py). Only the choices
+/// shown on the iPhone; the PC's ready-made style fills in the rest.
+struct PCLook: Codable, Equatable {
+    static let presets: [(id: String, name: String, highlight: String)] = [
+        ("bold", "Bold yellow", "#FFE500"), ("boxed", "Boxed word", "#FFE500"), ("neon", "Neon green", "#39FF14"),
+        ("fire", "One word, red", "#FF3B30"), ("clean", "Clean blue", "#7FD1FF"), ("minimal", "Minimal", "#FFE500"),
+        ("comic", "Comic pink", "#FF5CF4"),
+    ]
+    static let aspects: [(id: String, name: String)] = [
+        ("9:16", "9:16 Shorts, TikTok, Reels"), ("4:5", "4:5 Instagram feed"), ("1:1", "1:1 Square"), ("16:9", "16:9 Widescreen"),
+    ]
+    static let positions: [(id: String, name: String)] = [
+        ("top", "Top"), ("upper", "Upper third"), ("middle", "Middle"), ("lower", "Lower third"), ("bottom", "Bottom"),
+    ]
+
+    var preset = "bold"
+    var highlight: String?          // nil: the style's own colour
+    var position: String?           // nil: the style's own position
+    var aspect = "9:16"
+    var hookTitle = false
+    var progressBar = false
+
+    var json: String {
+        var d: [String: Any] = ["preset": preset, "aspect": aspect, "hook_title": hookTitle, "progress_bar": progressBar]
+        if let highlight { d["highlight"] = highlight; d["bar_color"] = highlight }
+        if let position { d["position"] = position }
+        let data = (try? JSONSerialization.data(withJSONObject: d, options: [.sortedKeys])) ?? Data("{}".utf8)
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    var highlightOrDefault: String {
+        highlight ?? Self.presets.first { $0.id == preset }?.highlight ?? "#FFE500"
+    }
+
+    /// Remembered between uses.
+    static var saved: PCLook {
+        get {
+            guard let data = UserDefaults.standard.data(forKey: "pc.look"),
+                  let look = try? JSONDecoder().decode(PCLook.self, from: data) else { return PCLook() }
+            return look
+        }
+        set { UserDefaults.standard.set(try? JSONEncoder().encode(newValue), forKey: "pc.look") }
     }
 }
