@@ -61,6 +61,23 @@ libraries can't load, ClipForge falls back to the processor automatically. The p
 The downloader (yt-dlp) is updated every time you start ClipForge, because YouTube changes often. If a video still
 won't download, wait a day and try again. Only download videos you have the rights to use.
 
+## Make clips in the cloud for free (Google Colab)
+
+Your PC doesn't need to be on. Open the notebook in your browser, using Google's free graphics card:
+
+**[Open ClipForge in Colab](https://colab.research.google.com/github/uzairiv1-cmd/clipforge-ios/blob/main/desktop/ClipForge_Colab.ipynb)**
+
+1. Sign in with a Google account.
+2. Choose **Runtime → Change runtime type → T4 GPU**.
+3. Press **Run all**.
+4. Paste a link, or upload a video. Pick the style, shape and other options.
+5. Download the clips as a zip, or save them to Google Drive.
+
+It also has a free AI (Ollama) to pick the best moments and write the titles and hashtags. Things to know:
+- Google limits the free graphics card to a few hours a day.
+- YouTube sometimes blocks downloads from Google's servers. If that happens, download the video on your PC and upload it to the notebook.
+- Each session starts fresh, so setup takes about 2 minutes every time.
+
 ## Other systems (macOS, Linux)
 
 Requires Python 3.10+ and **ffmpeg built with libass**.

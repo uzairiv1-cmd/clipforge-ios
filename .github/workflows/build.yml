@@ -117,7 +117,6 @@ jobs:
       - name: Start ClipForge for PC with a finished project (for the PC tab)
         run: |
           # ffmpeg draws the style previews on the PC.
-          command -v ffmpeg > /dev/null || brew install ffmpeg > ci/pc-ffmpeg.log 2>&1 || echo "no ffmpeg: previews will be missing"
           python3 -m venv /tmp/pc
           # Only what the server needs to show finished projects (no transcription here: its libraries
           # may not be built for this Mac's Python yet).
