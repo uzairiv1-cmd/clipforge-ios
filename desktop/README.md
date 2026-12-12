@@ -80,6 +80,29 @@ python -m clipforge serve --open    # http://localhost:8000
 
 Drop in a video or paste a link, choose the number of clips, length range, reframing and transcription quality, and optionally say what to focus on ("funny moments", "money advice"). You can then preview, download, and copy a title plus hashtags for each clip. Projects are stored in `./workspace/jobs/`.
 
+### Style and format
+
+Open **Style and format** to change how the clips look. A live preview shows the result as you go.
+
+- **Caption style presets:** Bold, Boxed, Neon, Fire, Clean, Minimal and Comic.
+- **Colours:** text, highlighted word and outline.
+- **Text:** size, font, outline width and shadow.
+- **Highlight:** colour the spoken word, put it in a box, or turn highlighting off.
+- **Position:** top, upper, middle, lower or bottom.
+- **Words on screen at once:** 1 to 6.
+- **Effects:** all capitals, and a pop-in animation.
+- **Hook title:** the clip's title on screen for the first seconds.
+- **Progress bar:** a bar along the bottom, in a colour you pick.
+- **Shape:** 9:16, 4:5, 1:1 or 16:9.
+- **Resolution and quality:** 720p or 1080p, and fast, balanced or best encoding.
+- **Padding:** extra seconds before and after each clip.
+
+Your choices are remembered for the next project. The iPhone app's PC tab has the same caption styles, colour, position, hook title and progress bar.
+
+### Connect your iPhone
+
+Click **Connect iPhone** and scan the QR code with the iPhone camera. Both devices must be on the same Wi-Fi. The iPhone's PC tab then shows your projects and clips, and can start new ones from a YouTube link.
+
 ## Publishing to YouTube and TikTok
 
 Both platforms need a developer app of your own, which is free. Copy `.env.example` to `.env` and fill it in. Sign-in tokens are stored in `workspace/tokens/`. Treat that folder like a password.
@@ -131,7 +154,10 @@ python -m clipforge podcast.mp4 -n 8 --min 25 --max 55 -o out/
 python -m clipforge "https://www.youtube.com/watch?v=..." --prompt "hot takes about AI" --whisper medium
 python -m clipforge talk.mp4 --mode fit --no-captions
 python -m clipforge talk.mp4 --heuristic          # no API call
+python -m clipforge talk.mp4 --style boxed --aspect 4:5 --hook-title --progress-bar
 ```
+
+`--style` takes one of: bold, boxed, neon, fire, clean, minimal, comic.
 
 The transcript is cached in the output folder (`transcript.json`), so re-running with different clip settings skips transcription.
 
