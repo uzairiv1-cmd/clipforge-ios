@@ -18,7 +18,7 @@ struct ClipForgeApp: App {
     }
 }
 
-/// Two tabs: projects made on this iPhone, and projects made by ClipForge on the user's PC.
+/// Two tabs: projects made on this iPhone, and projects made by ClipForge on the user's PC (or in the free cloud).
 struct MainView: View {
     enum Tab: Hashable { case iphone, pc }
 
@@ -28,10 +28,10 @@ struct MainView: View {
     var body: some View {
         TabView(selection: $tab) {
             SwiftUI.Tab("iPhone", systemImage: "iphone", value: Tab.iphone) { RootView() }
-            SwiftUI.Tab("PC", systemImage: "desktopcomputer", value: Tab.pc) { PCView() }
+            SwiftUI.Tab(pc.isCloud ? "Cloud" : "PC", systemImage: pc.isCloud ? "cloud" : "desktopcomputer", value: Tab.pc) { PCView() }
         }
         .onOpenURL { url in
-            // clipforge://pair?... from the QR code on the PC (scanned with the Camera app).
+            // clipforge://pair?... from the QR code on the PC or in the cloud notebook (scanned with the Camera app).
             guard let link = PairLink.parse(url) else { return }
             tab = .pc
             Task { await pc.use(link) }

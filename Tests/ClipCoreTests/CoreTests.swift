@@ -147,4 +147,17 @@ final class PairLinkTests: XCTestCase {
         XCTAssertNil(PairLink.normalizeHost("not an address"))
         XCTAssertNil(PairLink.normalizeHost(""))
     }
+
+    func testCloudAddresses() {
+        let url = URL(string: "clipforge://pair?host=https%3A%2F%2Fbrave-fox-123.trycloudflare.com&token=abc&name=Cloud")!
+        let link = PairLink.parse(url)
+        XCTAssertEqual(link, PairLink(host: "https://brave-fox-123.trycloudflare.com", token: "abc", name: "Cloud"))
+        XCTAssertEqual(link?.isCloud, true)
+        XCTAssertEqual(link?.baseURL.absoluteString, "https://brave-fox-123.trycloudflare.com")
+        XCTAssertEqual(PairLink.normalizeHost("Brave-Fox-123.trycloudflare.com/"), "https://brave-fox-123.trycloudflare.com")
+        XCTAssertNil(PairLink.normalizeHost("https://evil.com/path"))
+        let home = PairLink(host: "192.168.1.20:8000", token: "t")
+        XCTAssertFalse(home.isCloud)
+        XCTAssertEqual(home.baseURL.absoluteString, "http://192.168.1.20:8000")
+    }
 }

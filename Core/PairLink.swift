@@ -2,7 +2,7 @@ import Foundation
 
 /// What the iPhone needs to talk to ClipForge on a PC: its address on the Wi-Fi and the pairing code.
 public struct PairLink: Equatable, Sendable {
-    public var host: String      // "192.168.1.20:8000"
+    public var host: String      // "192.168.1.20:8000", or "https://name.trycloudflare.com" for the cloud
     public var token: String
     public var name: String
 
@@ -22,22 +22,31 @@ public struct PairLink: Equatable, Sendable {
         return PairLink(host: host, token: token, name: name)
     }
 
-    /// What someone typed: "192.168.1.20", "192.168.1.20:8000" or "http://192.168.1.20:8000/".
+    /// What someone typed: "192.168.1.20", "192.168.1.20:8000" or "http://192.168.1.20:8000/" for a PC on the
+    /// Wi-Fi, or "https://name.trycloudflare.com" for ClipForge running in the cloud (kept with its https://).
     public static func normalizeHost(_ typed: String) -> String? {
         var text = typed.trimmingCharacters(in: .whitespacesAndNewlines)
-        for prefix in ["http://", "https://"] where text.lowercased().hasPrefix(prefix) {
-            text = String(text.dropFirst(prefix.count))
+        var secure = false
+        if text.lowercased().hasPrefix("https://") {
+            secure = true
+            text = String(text.dropFirst("https://".count))
+        } else if text.lowercased().hasPrefix("http://") {
+            text = String(text.dropFirst("http://".count))
         }
         while text.hasSuffix("/") { text.removeLast() }
-        guard !text.isEmpty, !text.contains("/"), !text.contains(" ") else { return nil }
+        guard !text.isEmpty, !text.contains("/"), !text.contains(" "), !text.contains("@"), !text.contains("?") else { return nil }
+        if text.lowercased().hasSuffix(".trycloudflare.com") { secure = true }
         let parts = text.split(separator: ":", omittingEmptySubsequences: false)
         guard parts.count <= 2, !parts[0].isEmpty else { return nil }
         if parts.count == 2 {
             guard let port = Int(parts[1]), (1...65535).contains(port) else { return nil }
-            return "\(parts[0]):\(port)"
+            return (secure ? "https://" : "") + "\(parts[0].lowercased()):\(port)"
         }
-        return "\(text):8000"
+        return secure ? "https://\(text.lowercased())" : "\(text):8000"
     }
 
-    public var baseURL: URL { URL(string: "http://\(host)")! }
+    /// ClipForge in the cloud (the free Colab notebook), reached over the internet.
+    public var isCloud: Bool { host.hasPrefix("https://") }
+
+    public var baseURL: URL { URL(string: isCloud ? host : "http://\(host)")! }
 }

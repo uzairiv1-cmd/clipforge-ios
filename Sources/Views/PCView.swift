@@ -1,10 +1,12 @@
 import AVKit
+import PhotosUI
 import SwiftUI
 
-/// The PC tab: projects made by ClipForge on the user's PC, live, and links sent to it.
+/// The PC tab: projects made by ClipForge on the user's PC (or in the free cloud), live, and links sent to it.
 struct PCView: View {
     @State private var pc = PCLink.shared
     @State private var showPair = false
+    @State private var showCloud = false
     @State private var showNew = false
     @State private var path: [String] = []
 
@@ -12,21 +14,31 @@ struct PCView: View {
         NavigationStack(path: $path) {
             Group {
                 if !pc.isPaired {
-                    PCEmptyState { showPair = true }
+                    PCEmptyState(connectPC: { showPair = true }, useCloud: { showCloud = true })
                 } else {
                     list
                 }
             }
             .background(Color.black)
-            .navigationTitle(pc.isPaired ? pc.name : "PC")
+            .navigationTitle(pc.isPaired ? pc.name : "PC & Cloud")
             .navigationDestination(for: String.self) { PCJobView(jobID: $0) }
             .toolbar {
                 if pc.isPaired {
                     ToolbarItem(placement: .topBarLeading) {
                         Menu {
-                            Button { showPair = true } label: { Label("Connect another way", systemImage: "qrcode") }
-                            Button(role: .destructive) { pc.forget() } label: { Label("Disconnect this PC", systemImage: "xmark.circle") }
-                        } label: { Image(systemName: "desktopcomputer") }
+                            if pc.isCloud, let home = pc.homePC {
+                                Button { Task { await pc.useHomePC() } } label: { Label("Use \(home.name) again", systemImage: "desktopcomputer") }
+                            }
+                            Button { showCloud = true } label: {
+                                Label(pc.isCloud ? "Connect to a new cloud code" : "Use the free cloud", systemImage: "cloud")
+                            }
+                            if !pc.isCloud {
+                                Button { showPair = true } label: { Label("Connect another way", systemImage: "qrcode") }
+                            }
+                            Button(role: .destructive) { pc.forget() } label: {
+                                Label(pc.isCloud ? "Disconnect the cloud" : "Disconnect this PC", systemImage: "xmark.circle")
+                            }
+                        } label: { Image(systemName: pc.isCloud ? "cloud" : "desktopcomputer") }
                     }
                     ToolbarItem(placement: .topBarTrailing) {
                         Button { showNew = true } label: { Image(systemName: "plus") }
@@ -34,11 +46,13 @@ struct PCView: View {
                 }
             }
             .sheet(isPresented: $showPair) { PairSheet() }
+            .sheet(isPresented: $showCloud) { PairSheet(cloud: true) }
             .sheet(isPresented: $showNew) { PCNewView() }
             .task {
                 while !Task.isCancelled {
                     await pc.refresh()
                     if Demo.screen == "pc-new", !showNew, pc.state == .connected { showNew = true }
+                    if Demo.screen == "pc-cloud-setup", !showCloud { showCloud = true }
                     if Demo.screen == "pc-job" || Demo.screen == "pc-clip", path.isEmpty, let first = pc.jobs.first { path = [first.id] }
                     let busy = pc.jobs.contains(where: \.isBusy)
                     try? await Task.sleep(for: .seconds(busy ? 2 : 6))
@@ -83,23 +97,33 @@ struct PCView: View {
 }
 
 private struct PCEmptyState: View {
-    let action: () -> Void
+    let connectPC: () -> Void
+    let useCloud: () -> Void
     var body: some View {
         VStack(spacing: 18) {
             Spacer()
             Image(systemName: "desktopcomputer.and.iphone")
                 .font(.system(size: 46, weight: .bold))
                 .foregroundStyle(Theme.accent)
-            Text("Use ClipForge on your PC").font(.title2.bold())
-            Text("See your PC's projects here as they're made, send it YouTube links from your iPhone, and save the clips to Photos. Your iPhone and PC need to be on the same Wi-Fi.")
+            Text("Make clips on a PC or in the cloud").font(.title2.bold()).multilineTextAlignment(.center)
+            Text("Send YouTube links (or videos) from your iPhone, watch the clips being made, and save them to Photos.")
                 .font(.subheadline)
                 .foregroundStyle(Theme.muted)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 32)
-            Button("Connect your PC", action: action)
-                .buttonStyle(PrimaryButtonStyle())
-                .padding(.horizontal, 48)
-                .padding(.top, 8)
+            VStack(spacing: 12) {
+                Button(action: connectPC) { Label("Connect your PC", systemImage: "desktopcomputer") }
+                    .buttonStyle(PrimaryButtonStyle())
+                Text("Fastest. Your PC runs ClipForge; same Wi-Fi as the iPhone.")
+                    .font(.caption).foregroundStyle(Theme.muted)
+                Button(action: useCloud) { Label("Use the free cloud", systemImage: "cloud") }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .padding(.top, 8)
+                Text("Your PC can be off. Google lends a free graphics card for a few hours a day.")
+                    .font(.caption).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
+            }
+            .padding(.horizontal, 40)
+            .padding(.top, 8)
             Spacer()
         }
     }
@@ -137,7 +161,9 @@ struct PCJobRow: View {
 
 /// Connect by the desktop's QR code (through the Camera app) or by typing its address and code.
 struct PairSheet: View {
+    var cloud = false
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
     @State private var pc = PCLink.shared
     @State private var address = ""
     @State private var code = ""
@@ -147,16 +173,32 @@ struct PairSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    Label("On your PC, start ClipForge and click **Connect iPhone**.", systemImage: "1.circle")
-                    Label("Open the **Camera** app on this iPhone, point it at the code on the PC screen and tap **Open in ClipForge**.", systemImage: "2.circle")
-                    Label("If iPhone asks to find devices on your local network, tap **Allow**.", systemImage: "3.circle")
-                } header: {
-                    Text("Scan the code")
+                if cloud {
+                    Section {
+                        Button { openURL(PCLink.cloudNotebook) } label: {
+                            Label("Open the cloud notebook", systemImage: "arrow.up.forward.app")
+                        }
+                        .bold()
+                        Label("Sign in with a Google account. Choose **Runtime › Change runtime type › T4 GPU**, then **Run all**.", systemImage: "1.circle")
+                        Label("After about 3 minutes a code appears at the bottom. On this iPhone, tap **Open in ClipForge**. On a computer, scan the code with the iPhone **Camera**.", systemImage: "2.circle")
+                        Label("**Keep the Colab page open** while you use the app. Next time, run it again: the code changes each time.", systemImage: "3.circle")
+                    } header: {
+                        Text("Start the free cloud")
+                    } footer: {
+                        Text("Google lends a free graphics card for a few hours a day. Your PC can stay off.")
+                    }
+                } else {
+                    Section {
+                        Label("On your PC, start ClipForge and click **Connect iPhone**.", systemImage: "1.circle")
+                        Label("Open the **Camera** app on this iPhone, point it at the code on the PC screen and tap **Open in ClipForge**.", systemImage: "2.circle")
+                        Label("If iPhone asks to find devices on your local network, tap **Allow**.", systemImage: "3.circle")
+                    } header: {
+                        Text("Scan the code")
+                    }
                 }
                 Section {
-                    TextField("Address, e.g. 192.168.1.20:8000", text: $address)
-                        .keyboardType(.numbersAndPunctuation)
+                    TextField(cloud ? "Address, e.g. https://…trycloudflare.com" : "Address, e.g. 192.168.1.20:8000", text: $address)
+                        .keyboardType(cloud ? .URL : .numbersAndPunctuation)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                     TextField("Code", text: $code)
@@ -173,35 +215,42 @@ struct PairSheet: View {
                     Text("Or type it in")
                 } footer: {
                     if let error { Text(error).foregroundStyle(.red) }
-                    else { Text("The address and code are shown under the QR code on the PC.") }
+                    else { Text(cloud ? "The address and code are shown under the QR code in the notebook."
+                                      : "The address and code are shown under the QR code on the PC.") }
                 }
             }
-            .navigationTitle("Connect your PC")
+            .navigationTitle(cloud ? "Free cloud" : "Connect your PC")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
             .onChange(of: pc.state) { _, state in
-                if state == .connected { dismiss() }
+                if state == .connected, pc.isCloud == cloud { dismiss() }
             }
         }
     }
 
     private func connect() async {
-        guard let host = PairLink.normalizeHost(address) else {
-            error = "That address doesn't look right. It looks like 192.168.1.20:8000."
+        guard let host = PairLink.normalizeHost(address), PairLink(host: host, token: "").isCloud == cloud || !cloud else {
+            error = cloud ? "That address doesn't look right. It looks like https://some-words.trycloudflare.com."
+                          : "That address doesn't look right. It looks like 192.168.1.20:8000."
             return
         }
         busy = true
         defer { busy = false }
-        error = await pc.use(PairLink(host: host, token: code.trimmingCharacters(in: .whitespacesAndNewlines)))
+        error = await pc.use(PairLink(host: host, token: code.trimmingCharacters(in: .whitespacesAndNewlines), name: cloud ? "Cloud" : "PC"))
         if error == nil { dismiss() }
     }
 }
 
-/// Send a link to the PC: it downloads the video (YouTube and others) and makes the clips.
+/// Send a link (or a video from Photos) to the PC or the cloud: it makes the clips.
 struct PCNewView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var pc = PCLink.shared
     @State private var link = ""
+    @State private var photoItem: PhotosPickerItem?
+    @State private var video: URL?
+    @State private var videoSize: Int64 = 0
+    @State private var loadingVideo = false
+    @State private var sent: Double?
     @State private var settings = ProjectSettings()
     @State private var look = PCLook.saved
     @State private var previewImage: UIImage?
@@ -213,20 +262,46 @@ struct PCNewView: View {
         NavigationStack {
             Form {
                 Section {
-                    HStack {
-                        TextField("Paste a YouTube (or any video) link", text: $link)
-                            .keyboardType(.URL)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                        if link.isEmpty {
-                            Button("Paste") { link = UIPasteboard.general.string ?? "" }.font(.footnote)
+                    if let video {
+                        HStack {
+                            Label(video.lastPathComponent, systemImage: "film")
+                                .lineLimit(1)
+                            Spacer()
+                            Text(ByteCountFormatter.string(fromByteCount: videoSize, countStyle: .file))
+                                .foregroundStyle(.secondary).font(.footnote)
+                            Button { self.video = nil; photoItem = nil } label: { Image(systemName: "xmark.circle.fill") }
+                                .buttonStyle(.plain).foregroundStyle(.secondary)
+                        }
+                    } else {
+                        HStack {
+                            TextField("Paste a YouTube (or any video) link", text: $link)
+                                .keyboardType(.URL)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                            if link.isEmpty {
+                                Button("Paste") { link = UIPasteboard.general.string ?? "" }.font(.footnote)
+                            }
+                        }
+                        PhotosPicker(selection: $photoItem, matching: .videos, preferredItemEncoding: .current) {
+                            HStack {
+                                Label("Or pick a video from Photos", systemImage: "photo.on.rectangle")
+                                if loadingVideo { Spacer(); ProgressView() }
+                            }
                         }
                     }
                 } header: {
-                    Text("Video link")
+                    Text("Video")
                 } footer: {
-                    if let error { Text(error).foregroundStyle(.red) }
-                    else { Text("\(pc.name) downloads the video and makes the clips. They show up here when they're ready.") }
+                    if let sent {
+                        Text("Sending the video… \(Int(sent * 100))%")
+                    } else if let error {
+                        Text(error).foregroundStyle(.red)
+                    } else if pc.isCloud {
+                        Text("The cloud downloads the video and makes the clips. They show up here when they're ready. "
+                             + "If YouTube blocks the cloud, pick the video from Photos instead (up to 100 MB).")
+                    } else {
+                        Text("\(pc.name) downloads the video and makes the clips. They show up here when they're ready.")
+                    }
                 }
                 Section("Clips") {
                     Stepper("Number of clips: \(settings.numClips)", value: $settings.numClips, in: 1...20)
@@ -285,7 +360,11 @@ struct PCNewView: View {
                     TextField("Focus (optional), e.g. money advice, funny moments", text: $settings.focus, axis: .vertical)
                 }
             }
-            .navigationTitle("Make clips on \(pc.name)")
+            .navigationTitle(pc.isCloud ? "Make clips in the cloud" : "Make clips on \(pc.name)")
+            .onChange(of: photoItem) { _, item in
+                guard let item else { return }
+                Task { await loadVideo(item) }
+            }
             .navigationBarTitleDisplayMode(.inline)
             .onChange(of: look.preset) { _, _ in look.highlight = nil; look.position = nil }
             .task(id: look) {
@@ -302,7 +381,7 @@ struct PCNewView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button { Task { await send() } } label: { if busy { ProgressView() } else { Text("Make clips").bold() } }
-                        .disabled(busy || link.trimmingCharacters(in: .whitespaces).isEmpty)
+                        .disabled(busy || loadingVideo || (video == nil && link.trimmingCharacters(in: .whitespaces).isEmpty))
                 }
             }
         }
@@ -310,12 +389,39 @@ struct PCNewView: View {
 
     private func send() async {
         busy = true
-        defer { busy = false }
+        error = nil
+        defer { busy = false; sent = nil }
         do {
-            _ = try await pc.makeClips(link: link, settings: settings, look: look)
+            if let video {
+                sent = 0
+                _ = try await pc.makeClips(video: video, settings: settings, look: look) { fraction in
+                    Task { @MainActor in if sent != nil { sent = fraction } }
+                }
+                try? FileManager.default.removeItem(at: video)
+            } else {
+                _ = try await pc.makeClips(link: link, settings: settings, look: look)
+            }
             dismiss()
         } catch {
             self.error = PCLink.explain(error)
+        }
+    }
+
+    private func loadVideo(_ item: PhotosPickerItem) async {
+        loadingVideo = true
+        error = nil
+        defer { loadingVideo = false }
+        do {
+            guard let movie = try await item.loadTransferable(type: PickedMovie.self) else { throw CocoaError(.fileReadUnknown) }
+            let size = (try? FileManager.default.attributesOfItem(atPath: movie.url.path)[.size] as? NSNumber)?.int64Value ?? 0
+            video = movie.url
+            videoSize = size
+            if pc.isCloud, size > PCLink.cloudUploadLimit {
+                error = "This video is \(size / 1_000_000) MB. The cloud takes videos up to 100 MB from the iPhone: "
+                    + "trim it in Photos, or paste its link instead."
+            }
+        } catch {
+            self.error = "Couldn't load that video: \(error.localizedDescription)"
         }
     }
 

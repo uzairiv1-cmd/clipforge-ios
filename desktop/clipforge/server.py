@@ -42,6 +42,9 @@ app = FastAPI(title="ClipForge")
 # TikTok sends you back to.
 PHONE_PATHS = ("/api/hello", "/api/jobs", "/files/", "/api/looks", "/api/preview")
 TUNNEL_HEADERS = ("cf-ray", "cf-connecting-ip", "x-forwarded-for", "x-forwarded-host", "forwarded")
+# Cloud mode (the free Google Colab notebook): the iPhone reaches this server through the Cloudflare link,
+# so requests from the internet that carry the pairing code get what a paired phone gets on the Wi-Fi.
+CLOUD = os.environ.get("CLIPFORGE_CLOUD") == "1"
 
 
 @app.middleware("http")
@@ -50,14 +53,17 @@ async def who_may_use_this(request: Request, call_next):
     if any(h in request.headers for h in TUNNEL_HEADERS):
         if path == "/auth/tiktok/callback":
             return await call_next(request)
-        return JSONResponse({"detail": "Not available from the internet."}, status_code=403)
-    client = request.client.host if request.client else ""
-    if client in ("127.0.0.1", "::1", "localhost", "testclient"):
-        return await call_next(request)
+        if not CLOUD:
+            return JSONResponse({"detail": "Not available from the internet."}, status_code=403)
+    else:
+        client = request.client.host if request.client else ""
+        if client in ("127.0.0.1", "::1", "localhost", "testclient"):
+            return await call_next(request)
     auth = request.headers.get("authorization", "")
     given = auth[7:] if auth.lower().startswith("bearer ") else request.query_params.get("token")
     if not pairing.check(given):
-        return JSONResponse({"detail": "This device isn't paired with ClipForge on this PC. "
+        return JSONResponse({"detail": "This code is out of date. Scan the new code in the cloud notebook." if CLOUD else
+                                       "This device isn't paired with ClipForge on this PC. "
                                        "Scan the code under Connect iPhone again."}, status_code=401)
     if not path.startswith(PHONE_PATHS):
         return JSONResponse({"detail": "Not available from other devices."}, status_code=403)
@@ -116,7 +122,7 @@ async def create_job(
     max_len: float = Form(60),
     mode: str = Form("auto"),
     captions: bool = Form(True),
-    whisper_model: str = Form("small"),
+    whisper_model: str = Form(os.environ.get("CLIPFORGE_WHISPER", "small")),
     instructions: str = Form(""),
     engine: str = Form("auto"),
     look: str = Form(""),
@@ -269,7 +275,17 @@ def ai_status():
 
 @app.get("/api/hello")
 def hello():
-    return {"app": "ClipForge", "name": pairing.computer_name(), "api": 1}
+    return {"app": "ClipForge", "name": "Cloud" if CLOUD else pairing.computer_name(), "api": 1, "cloud": CLOUD}
+
+
+@app.get("/api/cloud")
+def cloud_link():
+    """For the Colab notebook (on the same machine): starts the public link and gives the QR code for the iPhone."""
+    if not CLOUD:
+        raise HTTPException(404, "Not in cloud mode.")
+    tunnel.start(_port())
+    st = tunnel.state()
+    return st | (pairing.cloud_link(st["url"]) if st["status"] == "ready" and st["url"] else {})
 
 
 @app.get("/api/pair")

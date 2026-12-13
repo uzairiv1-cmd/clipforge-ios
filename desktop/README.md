@@ -78,6 +78,21 @@ It also has a free AI (Ollama) to pick the best moments and write the titles and
 - YouTube sometimes blocks downloads from Google's servers. If that happens, download the video on your PC and upload it to the notebook.
 - Each session starts fresh, so setup takes about 2 minutes every time.
 
+### Use the free cloud from the iPhone app
+
+The iPhone app's **PC & Cloud** tab can use ClipForge in the cloud instead of your PC.
+
+1. In the app, tap **Use the free cloud**, then **Open the cloud notebook** (or open [ClipForge_Cloud_iPhone](https://colab.research.google.com/github/uzairiv1-cmd/clipforge-ios/blob/main/desktop/ClipForge_Cloud_iPhone.ipynb) on any computer).
+2. Choose **Runtime → Change runtime type → T4 GPU**, then **Run all**.
+3. When the QR code appears, tap **Open in ClipForge**, or scan it with the iPhone camera.
+4. Paste links, or pick videos from Photos (up to 100 MB), in the **Cloud** tab. The clips show up there, ready to save to Photos.
+
+Keep the Colab page open while you use it. Each run gives a new code. The app remembers your PC, so **Use (your PC) again** in the tab's menu switches back.
+
+How it connects: the notebook starts ClipForge with `serve --cloud` and opens a temporary Cloudflare link. Only requests with the notebook's code get in, and only to what the iPhone uses. Your accounts and settings can't be reached that way.
+
+Note that Google's rules for the free tier of Colab restrict some uses, and Google can stop a session early.
+
 ## Other systems (macOS, Linux)
 
 Requires Python 3.10+ and **ffmpeg built with libass**.

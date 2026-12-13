@@ -92,6 +92,33 @@ jobs:
           }
           Stop-Process -Id $p.Id
 
+      - name: Cloud mode, as in the Colab notebook - the iPhone reaches ClipForge through the public link
+        continue-on-error: true
+        run: |
+          $p = Start-Process -FilePath $env:PY -ArgumentList "-m","clipforge","serve","--port","8124","--cloud" -PassThru -NoNewWindow
+          Start-Sleep 12
+          $c = $null
+          foreach ($i in 1..60) { Start-Sleep 3; try { $c = (Invoke-WebRequest http://127.0.0.1:8124/api/cloud -UseBasicParsing).Content | ConvertFrom-Json } catch {}; if ($c.qr -or $c.status -eq "failed") { break } }
+          "cloud link: $($c.status) $($c.host) qr=$([bool]$c.qr) $($c.error)" | Tee-Object ../ci/cloud.txt
+          "pair url: $($c.url -replace 'token=[^&]+', 'token=...')" | Tee-Object -Append ../ci/cloud.txt
+          if ($c.host) {
+            $base = $c.host; $auth = "Authorization: Bearer $($c.token)"
+            foreach ($i in 1..18) { Start-Sleep 10; $h = curl.exe -s -o NUL -w "%{http_code}" -H $auth "$base/api/hello"; if ($h -eq "200") { break }; Clear-DnsClientCache -ErrorAction SilentlyContinue }
+            "hello with code: $h" | Tee-Object -Append ../ci/cloud.txt
+            "hello answer: $(curl.exe -s -H $auth "$base/api/hello")" | Tee-Object -Append ../ci/cloud.txt
+            "jobs without code: $(curl.exe -s -o NUL -w '%{http_code}' "$base/api/jobs")" | Tee-Object -Append ../ci/cloud.txt
+            "jobs with wrong code: $(curl.exe -s -o NUL -w '%{http_code}' -H 'Authorization: Bearer nope' "$base/api/jobs")" | Tee-Object -Append ../ci/cloud.txt
+            "pairing page with code (must be refused): $(curl.exe -s -o NUL -w '%{http_code}' -H $auth "$base/api/pair")" | Tee-Object -Append ../ci/cloud.txt
+            "accounts with code (must be refused): $(curl.exe -s -o NUL -w '%{http_code}' -H $auth "$base/api/accounts")" | Tee-Object -Append ../ci/cloud.txt
+            '{"look": {"preset": "neon"}}' | Out-File look.json -Encoding ascii
+            "style preview with code: $(curl.exe -s -o preview.png -w '%{http_code} %{content_type}' -H $auth -H 'Content-Type: application/json' --data-binary '@look.json' "$base/api/preview")" | Tee-Object -Append ../ci/cloud.txt
+            $clip = (Get-ChildItem out/clips/*.mp4 | Select-Object -First 1).FullName
+            "video upload with code: $(curl.exe -s -w ' %{http_code}' -H $auth -F "file=@$clip" -F num_clips=1 -F min_len=5 -F max_len=20 -F whisper_model=tiny "$base/api/jobs")" | Tee-Object -Append ../ci/cloud.txt
+            Start-Sleep 5
+            "jobs with code: $(curl.exe -s -H $auth "$base/api/jobs")" | Tee-Object -Append ../ci/cloud.txt
+          }
+          Stop-Process -Id $p.Id
+
       - name: Check the YouTube downloader can read a video (information only)
         continue-on-error: true
         run: |

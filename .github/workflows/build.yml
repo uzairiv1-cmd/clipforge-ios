@@ -141,9 +141,9 @@ jobs:
         run: |
           mkdir -p ci/shots
           n=1
-          for s in home project clip transcript new settings pc pc-job pc-clip pc-new; do
+          for s in home project clip transcript new settings pc-cloud-setup pc pc-job pc-clip pc-new; do
             xcrun simctl terminate "$UDID" app.clipforge.ios 2>/dev/null || true
-            PCARGS=(); case "$s" in pc*) PCARGS=(-demo-pc "$PCHOST" "$PCTOKEN");; esac
+            PCARGS=(); case "$s" in pc-cloud-setup) ;; pc*) PCARGS=(-demo-pc "$PCHOST" "$PCTOKEN");; esac
             xcrun simctl launch "$UDID" app.clipforge.ios -demo -screen "$s" "${PCARGS[@]}"
             sleep 10
             xcrun simctl io "$UDID" screenshot "ci/shots/$n-$s.png"

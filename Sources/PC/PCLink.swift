@@ -47,7 +47,8 @@ struct PCJobDetail: Codable {
     let error: String?
 }
 
-/// The connection to ClipForge on the user's PC, over the home Wi-Fi.
+/// The connection to ClipForge on the user's PC, over the home Wi-Fi, or in the free cloud (the Colab notebook),
+/// over the internet. The home PC is remembered while the cloud is in use, so switching back is one tap.
 @MainActor @Observable
 final class PCLink {
     static let shared = PCLink()
@@ -62,10 +63,23 @@ final class PCLink {
 
     private let session: URLSession = {
         let c = URLSessionConfiguration.default
-        c.timeoutIntervalForRequest = 8
+        c.timeoutIntervalForRequest = 12
         c.waitsForConnectivity = false
         return URLSession(configuration: c)
     }()
+
+    /// For sending whole videos.
+    private let uploads: URLSession = {
+        let c = URLSessionConfiguration.default
+        c.timeoutIntervalForRequest = 120
+        c.timeoutIntervalForResource = 3 * 3600
+        return URLSession(configuration: c)
+    }()
+
+    /// The Colab notebook that runs ClipForge in the cloud for the iPhone.
+    static let cloudNotebook = URL(string: "https://colab.research.google.com/github/uzairiv1-cmd/clipforge-ios/blob/main/desktop/ClipForge_Cloud_iPhone.ipynb")!
+    /// Videos sent from the iPhone to the cloud go through Cloudflare, which takes up to 100 MB per upload.
+    static let cloudUploadLimit: Int64 = 100_000_000
 
     init() {
         if let host = UserDefaults.standard.string(forKey: "pc.host"), let token = Keychain.get("pc.token") {
@@ -75,7 +89,18 @@ final class PCLink {
     }
 
     var isPaired: Bool { pair != nil }
+    var isCloud: Bool { pair?.isCloud ?? false }
     var name: String { pair?.name ?? "PC" }
+
+    /// The PC on the Wi-Fi, remembered while the cloud is connected.
+    var homePC: PairLink? {
+        guard let host = UserDefaults.standard.string(forKey: "pc.home.host"), let token = Keychain.get("pc.home.token") else { return nil }
+        return PairLink(host: host, token: token, name: UserDefaults.standard.string(forKey: "pc.home.name") ?? "PC")
+    }
+
+    func useHomePC() async {
+        if let homePC { await use(homePC) }
+    }
 
     // MARK: Pairing
 
@@ -109,7 +134,13 @@ final class PCLink {
         }
     }
 
+    /// Disconnects. Leaving the cloud keeps the home PC remembered; disconnecting the PC forgets it.
     func forget() {
+        if pair?.isCloud == false || pair == nil {
+            UserDefaults.standard.removeObject(forKey: "pc.home.host")
+            UserDefaults.standard.removeObject(forKey: "pc.home.name")
+            Keychain.set(nil, for: "pc.home.token")
+        }
         pair = nil
         jobs = []
         state = .notPaired
@@ -123,6 +154,11 @@ final class PCLink {
         UserDefaults.standard.set(pair.host, forKey: "pc.host")
         UserDefaults.standard.set(pair.name, forKey: "pc.name")
         Keychain.set(pair.token, for: "pc.token")
+        if !pair.isCloud {
+            UserDefaults.standard.set(pair.host, forKey: "pc.home.host")
+            UserDefaults.standard.set(pair.name, forKey: "pc.home.name")
+            Keychain.set(pair.token, for: "pc.home.token")
+        }
     }
 
     // MARK: Projects
@@ -141,16 +177,58 @@ final class PCLink {
         try await get("/api/jobs/\(id)")
     }
 
-    /// Asks the PC to download a video from a link (YouTube and others) and make clips from it.
+    /// Asks the PC (or the cloud) to download a video from a link (YouTube and others) and make clips from it.
     func makeClips(link: String, settings: ProjectSettings, look: PCLook = PCLook()) async throws -> PCJob {
         guard let pair else { throw Problem("Connect your PC first.") }
+        let boundary = "ClipForge-\(UUID().uuidString)"
+        var req = jobRequest(pair, boundary: boundary)
+        var body = Data()
+        for (name, value) in Self.fields(url: link.trimmingCharacters(in: .whitespacesAndNewlines), settings: settings, look: look) {
+            body.append(Self.part(name, value, boundary: boundary))
+        }
+        body.append(Data("--\(boundary)--\r\n".utf8))
+        req.httpBody = body
+        req.timeoutInterval = 20
+        let job: PCJob = try await send(req)
+        await refresh()
+        return job
+    }
+
+    /// Sends a video from this iPhone to the PC (or the cloud) and makes clips from it.
+    func makeClips(video: URL, settings: ProjectSettings, look: PCLook = PCLook(),
+                   progress: @escaping @Sendable (Double) -> Void = { _ in }) async throws -> PCJob {
+        guard let pair else { throw Problem("Connect your PC first.") }
+        let size = (try? FileManager.default.attributesOfItem(atPath: video.path)[.size] as? NSNumber)?.int64Value ?? 0
+        if pair.isCloud, size > Self.cloudUploadLimit {
+            throw Problem("This video is \(size / 1_000_000) MB. The cloud takes videos up to 100 MB from the iPhone. "
+                          + "Paste its link instead, or trim it in Photos first.")
+        }
+        let boundary = "ClipForge-\(UUID().uuidString)"
+        var req = jobRequest(pair, boundary: boundary)
+        let body = FileManager.default.temporaryDirectory.appendingPathComponent("upload-\(UUID().uuidString).multipart")
+        defer { try? FileManager.default.removeItem(at: body) }
+        let fields = Self.fields(url: "", settings: settings, look: look)
+        try await Task.detached { try Self.writeMultipart(to: body, video: video, fields: fields, boundary: boundary) }.value
+        req.timeoutInterval = 120
+        let delegate = UploadProgress(progress)
+        let (data, response) = try await uploads.upload(for: req, fromFile: body, delegate: delegate)
+        try Self.check(response, data: data)
+        let job = try JSONDecoder().decode(PCJob.self, from: data)
+        await refresh()
+        return job
+    }
+
+    private func jobRequest(_ pair: PairLink, boundary: String) -> URLRequest {
         var req = URLRequest(url: pair.baseURL.appending(path: "api/jobs"))
         req.httpMethod = "POST"
-        let boundary = "ClipForge-\(UUID().uuidString)"
         req.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
         req.setValue("Bearer \(pair.token)", forHTTPHeaderField: "Authorization")
-        let fields: [(String, String)] = [
-            ("url", link.trimmingCharacters(in: .whitespacesAndNewlines)),
+        return req
+    }
+
+    private static func fields(url: String, settings: ProjectSettings, look: PCLook) -> [(String, String)] {
+        [
+            ("url", url),
             ("num_clips", "\(settings.numClips)"),
             ("min_len", "\(Int(settings.minLength))"),
             ("max_len", "\(Int(settings.maxLength))"),
@@ -159,16 +237,27 @@ final class PCLink {
             ("instructions", settings.focus),
             ("look", look.json),
         ]
-        var body = Data()
-        for (name, value) in fields {
-            body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(name)\"\r\n\r\n\(value)\r\n".utf8))
+    }
+
+    nonisolated private static func part(_ name: String, _ value: String, boundary: String) -> Data {
+        Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(name)\"\r\n\r\n\(value)\r\n".utf8)
+    }
+
+    /// The form with the video in it, written to a file a piece at a time (videos can be large).
+    nonisolated private static func writeMultipart(to dest: URL, video: URL, fields: [(String, String)], boundary: String) throws {
+        FileManager.default.createFile(atPath: dest.path, contents: nil)
+        let out = try FileHandle(forWritingTo: dest)
+        defer { try? out.close() }
+        for (name, value) in fields { try out.write(contentsOf: part(name, value, boundary: boundary)) }
+        let filename = video.lastPathComponent.replacingOccurrences(of: "\"", with: "")
+        try out.write(contentsOf: Data(("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\(filename)\"\r\n"
+                                        + "Content-Type: video/mp4\r\n\r\n").utf8))
+        let input = try FileHandle(forReadingFrom: video)
+        defer { try? input.close() }
+        while let chunk = try input.read(upToCount: 4 << 20), !chunk.isEmpty {
+            try out.write(contentsOf: chunk)
         }
-        body.append(Data("--\(boundary)--\r\n".utf8))
-        req.httpBody = body
-        req.timeoutInterval = 20
-        let job: PCJob = try await send(req)
-        await refresh()
-        return job
+        try out.write(contentsOf: Data("\r\n--\(boundary)--\r\n".utf8))
     }
 
     /// A still of the look, drawn by the PC with the same renderer as the clips.
@@ -233,12 +322,24 @@ final class PCLink {
         guard let http = response as? HTTPURLResponse else { return }
         guard (200..<300).contains(http.statusCode) else {
             let detail = data.flatMap { try? JSONDecoder().decode([String: AnyCodable].self, from: $0) }?["detail"]?.string
+            if http.statusCode == 413 { throw Problem("This video is too big to send. Paste its link instead, or trim it in Photos first.") }
+            if detail == nil, [502, 503, 530].contains(http.statusCode), shared.isCloud {
+                throw Problem("The cloud has stopped. Open the cloud notebook, run it again and scan the new code.")
+            }
             throw Problem(detail ?? "The PC answered with error \(http.statusCode).")
         }
     }
 
     static func explain(_ error: Error) -> String {
         if let p = error as? Problem { return p.message }
+        if let u = error as? URLError, shared.isCloud {
+            if u.code == .notConnectedToInternet { return "This iPhone isn't connected to the internet." }
+            let unreachable: [URLError.Code] = [.timedOut, .cannotConnectToHost, .networkConnectionLost, .cannotFindHost, .badServerResponse]
+            if unreachable.contains(u.code) {
+                return "Can't reach the cloud. It stops when the Colab page is closed or after a few hours: "
+                    + "open the cloud notebook, run it again and scan the new code."
+            }
+        }
         if let u = error as? URLError {
             switch u.code {
             case .timedOut, .cannotConnectToHost, .networkConnectionLost, .cannotFindHost, .notConnectedToInternet:
@@ -254,6 +355,17 @@ final class PCLink {
         let message: String
         init(_ message: String) { self.message = message }
         var errorDescription: String? { message }
+    }
+}
+
+/// Reports how much of a video has been sent.
+final class UploadProgress: NSObject, URLSessionTaskDelegate, Sendable {
+    let report: @Sendable (Double) -> Void
+    init(_ report: @escaping @Sendable (Double) -> Void) { self.report = report }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didSendBodyData bytesSent: Int64,
+                    totalBytesSent: Int64, totalBytesExpectedToSend: Int64) {
+        if totalBytesExpectedToSend > 0 { report(Double(totalBytesSent) / Double(totalBytesExpectedToSend)) }
     }
 }
 

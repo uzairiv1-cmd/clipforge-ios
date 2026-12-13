@@ -22,7 +22,16 @@ def main(argv: list[str] | None = None) -> None:
         ap.add_argument("--host", default="127.0.0.1")
         ap.add_argument("--port", type=int, default=8000)
         ap.add_argument("--open", action="store_true", help="Open the app in the browser once it's running")
+        ap.add_argument("--cloud", action="store_true",
+                        help="Cloud mode (Colab): let the paired iPhone in through a public Cloudflare link")
+        ap.add_argument("--whisper", default=None, help="Default transcription size for new projects")
         a = ap.parse_args(argv[1:])
+        import os
+
+        if a.cloud:
+            os.environ["CLIPFORGE_CLOUD"] = "1"
+        if a.whisper:
+            os.environ["CLIPFORGE_WHISPER"] = a.whisper
         import uvicorn
 
         if a.open:
@@ -31,8 +40,6 @@ def main(argv: list[str] | None = None) -> None:
 
             threading.Timer(2.5, webbrowser.open, [f"http://localhost:{a.port}"]).start()
         print(f"\n  ClipForge is running at http://localhost:{a.port}  (close this window to stop it)\n")
-        import os
-
         os.environ["CLIPFORGE_PORT"] = str(a.port)
         uvicorn.run("clipforge.server:app", host=a.host, port=a.port)
         return

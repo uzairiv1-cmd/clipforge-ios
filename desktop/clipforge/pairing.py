@@ -59,6 +59,12 @@ def pair_link(port: int) -> dict:
     return {"host": host, "token": token(), "name": computer_name(), "url": url, "qr": _qr_svg(url) if host else None}
 
 
+def cloud_link(public_url: str) -> dict:
+    """The pairing link for a server in the cloud, reached through its https address."""
+    url = "clipforge://pair?" + urlencode({"host": public_url.rstrip("/"), "token": token(), "name": "Cloud"})
+    return {"host": public_url, "token": token(), "name": "Cloud", "url": url, "qr": _qr_svg(url)}
+
+
 def _qr_svg(text: str) -> str | None:
     try:
         import qrcode
@@ -69,4 +75,4 @@ def _qr_svg(text: str) -> str | None:
     return img.to_string(encoding="unicode")
 
 
-__all__ = ["token", "reset", "check", "lan_ip", "pair_link", "computer_name", "Path"]
+__all__ = ["token", "reset", "check", "lan_ip", "pair_link", "cloud_link", "computer_name", "Path"]
