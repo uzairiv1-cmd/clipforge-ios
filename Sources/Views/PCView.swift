@@ -205,6 +205,7 @@ struct PCNewView: View {
     @State private var settings = ProjectSettings()
     @State private var look = PCLook.saved
     @State private var previewImage: UIImage?
+    @State private var previewFailed = false
     @State private var busy = false
     @State private var error: String?
 
@@ -240,7 +241,14 @@ struct PCNewView: View {
                             if let previewImage {
                                 Image(uiImage: previewImage).resizable().scaledToFit()
                             } else {
-                                ZStack { Theme.panel; ProgressView() }
+                                ZStack {
+                                    Theme.panel
+                                    if previewFailed {
+                                        Text("No preview").font(.caption2).foregroundStyle(.secondary)
+                                    } else {
+                                        ProgressView()
+                                    }
+                                }
                             }
                         }
                         .frame(width: 96, height: 170)
@@ -283,7 +291,12 @@ struct PCNewView: View {
             .task(id: look) {
                 PCLook.saved = look
                 try? await Task.sleep(for: .milliseconds(300))
-                if let data = try? await pc.preview(look), let image = UIImage(data: data) { previewImage = image }
+                guard !Task.isCancelled else { return }
+                if let data = try? await pc.preview(look), let image = UIImage(data: data) {
+                    previewImage = image
+                } else if !Task.isCancelled {
+                    previewFailed = previewImage == nil
+                }
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
