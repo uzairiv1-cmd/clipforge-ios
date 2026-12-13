@@ -1,0 +1,11 @@
+cloud link: ready https://moving-mods-jewellery-host.trycloudflare.com qr=True 
+pair url: clipforge://pair?host=https%3A%2F%2Fmoving-mods-jewellery-host.trycloudflare.com&token=...&name=Cloud
+hello with code: 200
+hello answer: {"app":"ClipForge","name":"Cloud","api":1,"cloud":true}
+jobs without code: 401
+jobs with wrong code: 401
+pairing page with code (must be refused): 403
+accounts with code (must be refused): 403
+style preview with code: 200 image/png
+video upload with code: {"id":"90fd6d0c6a","label":"01-why-do-most-startups-fail-in-their-first.mp4","status":"queued","progress":0.0,"message":"Queued","created":1797125060.1410017,"log":[],"result":null,"error":null} 200
+jobs with code: [{"id":"90fd6d0c6a","label":"01-why-do-most-startups-fail-in-their-first.mp4","status":"running","progress":0.42,"message":"Finding the best moments","created":1797125060.1410017}]
