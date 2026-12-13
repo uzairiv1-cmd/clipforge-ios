@@ -1,0 +1,149 @@
+INFO:     Started server process [79169]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+
+  ClipForge is running at http://localhost:8000  (close this window to stop it)
+
+INFO:     127.0.0.1:59280 - "GET /api/hello HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59281 - "GET /api/pair HTTP/1.1" 200 OK
+INFO:     192.168.64.6:59283 - "GET /api/jobs HTTP/1.1" 401 Unauthorized
+INFO:     192.168.64.6:59285 - "GET /api/jobs HTTP/1.1" 200 OK
+INFO:     192.168.64.6:59858 - "GET /api/jobs HTTP/1.1" 200 OK
+INFO:     192.168.64.6:59859 - "GET /api/hello HTTP/1.1" 200 OK
+INFO:     192.168.64.6:59858 - "GET /api/jobs HTTP/1.1" 200 OK
+INFO:     192.168.64.6:59913 - "GET /api/jobs HTTP/1.1" 200 OK
+INFO:     192.168.64.6:59972 - "GET /api/jobs HTTP/1.1" 200 OK
+INFO:     192.168.64.6:59973 - "GET /api/hello HTTP/1.1" 200 OK
+INFO:     192.168.64.6:59972 - "GET /api/jobs HTTP/1.1" 200 OK
+INFO:     192.168.64.6:59972 - "GET /api/jobs/demo000001 HTTP/1.1" 200 OK
+INFO:     192.168.64.6:59991 - "GET /files/demo000001/clips/01-demo.jpg?token=aTQokSLNMkORCttOtMGLYs-E HTTP/1.1" 200 OK
+INFO:     192.168.64.6:60112 - "GET /api/hello HTTP/1.1" 200 OK
+INFO:     192.168.64.6:60113 - "GET /api/jobs HTTP/1.1" 200 OK
+INFO:     192.168.64.6:60112 - "GET /api/jobs HTTP/1.1" 200 OK
+INFO:     192.168.64.6:60112 - "GET /api/jobs/demo000001 HTTP/1.1" 200 OK
+INFO:     192.168.64.6:60133 - "GET /files/demo000001/clips/01-demo.jpg?token=aTQokSLNMkORCttOtMGLYs-E HTTP/1.1" 200 OK
+INFO:     192.168.64.6:60136 - "GET /files/demo000001/clips/01-demo.mp4?token=aTQokSLNMkORCttOtMGLYs-E HTTP/1.1" 200 OK
+INFO:     192.168.64.6:60137 - "GET /files/demo000001/clips/01-demo.mp4?token=aTQokSLNMkORCttOtMGLYs-E HTTP/1.1" 206 Partial Content
+INFO:     192.168.64.6:60138 - "GET /files/demo000001/clips/01-demo.mp4?token=aTQokSLNMkORCttOtMGLYs-E HTTP/1.1" 206 Partial Content
+INFO:     192.168.64.6:60141 - "GET /files/demo000001/clips/01-demo.mp4?token=aTQokSLNMkORCttOtMGLYs-E HTTP/1.1" 206 Partial Content
+INFO:     192.168.64.6:60141 - "GET /files/demo000001/clips/01-demo.mp4?token=aTQokSLNMkORCttOtMGLYs-E HTTP/1.1" 206 Partial Content
+INFO:     192.168.64.6:60136 - "GET /files/demo000001/clips/01-demo.srt?token=aTQokSLNMkORCttOtMGLYs-E HTTP/1.1" 200 OK
+INFO:     192.168.64.6:60298 - "GET /api/hello HTTP/1.1" 200 OK
+INFO:     192.168.64.6:60299 - "GET /api/jobs HTTP/1.1" 200 OK
+INFO:     192.168.64.6:60298 - "GET /api/jobs HTTP/1.1" 200 OK
+INFO:     192.168.64.6:60298 - "POST /api/preview HTTP/1.1" 500 Internal Server Error
+ERROR:    Exception in ASGI application
+Traceback (most recent call last):
+  File "/private/tmp/pc/lib/python3.14/site-packages/uvicorn/protocols/http/h11_impl.py", line 415, in run_asgi
+    result = await app(  # type: ignore[func-returns-value]
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        self.scope, self.receive, self.send
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/private/tmp/pc/lib/python3.14/site-packages/uvicorn/middleware/proxy_headers.py", line 63, in __call__
+    return await self.app(scope, receive, send)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/pc/lib/python3.14/site-packages/fastapi/applications.py", line 1222, in __call__
+    await super().__call__(scope, receive, send)
+  File "/private/tmp/pc/lib/python3.14/site-packages/starlette/applications.py", line 96, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/private/tmp/pc/lib/python3.14/site-packages/starlette/middleware/errors.py", line 186, in __call__
+    raise exc
+  File "/private/tmp/pc/lib/python3.14/site-packages/starlette/middleware/errors.py", line 164, in __call__
+    await self.app(scope, receive, _send)
+  File "/private/tmp/pc/lib/python3.14/site-packages/fastapi/telemetry/_asgi.py", line 164, in __call__
+    await self.app(scope, receive, send)
+  File "/private/tmp/pc/lib/python3.14/site-packages/fastapi/_body_limit.py", line 80, in __call__
+    await self.app(scope, receive, send)
+  File "/private/tmp/pc/lib/python3.14/site-packages/starlette/middleware/base.py", line 203, in __call__
+    response = await self.dispatch_func(request, call_next)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/runner/work/clipforge-ios/clipforge-ios/desktop/clipforge/server.py", line 70, in who_may_use_this
+    return await call_next(request)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/pc/lib/python3.14/site-packages/starlette/middleware/base.py", line 179, in call_next
+    raise app_exc from app_exc.__cause__ or app_exc.__context__
+  File "/private/tmp/pc/lib/python3.14/site-packages/starlette/middleware/base.py", line 149, in coro
+    await self.app(scope, receive_or_disconnect, send_no_error)
+  File "/private/tmp/pc/lib/python3.14/site-packages/starlette/middleware/exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "/private/tmp/pc/lib/python3.14/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/private/tmp/pc/lib/python3.14/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/private/tmp/pc/lib/python3.14/site-packages/fastapi/middleware/asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "/private/tmp/pc/lib/python3.14/site-packages/starlette/routing.py", line 683, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/private/tmp/pc/lib/python3.14/site-packages/fastapi/routing.py", line 2965, in app
+    await route.handle(scope, receive, send)
+  File "/private/tmp/pc/lib/python3.14/site-packages/fastapi/routing.py", line 1381, in handle
+    await super().handle(scope, receive, send)
+  File "/private/tmp/pc/lib/python3.14/site-packages/starlette/routing.py", line 289, in handle
+    await self.app(scope, receive, send)
+  File "/private/tmp/pc/lib/python3.14/site-packages/fastapi/routing.py", line 179, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "/private/tmp/pc/lib/python3.14/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/private/tmp/pc/lib/python3.14/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/private/tmp/pc/lib/python3.14/site-packages/fastapi/routing.py", line 165, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "/private/tmp/pc/lib/python3.14/site-packages/fastapi/routing.py", line 769, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "/private/tmp/pc/lib/python3.14/site-packages/fastapi/routing.py", line 390, in run_endpoint_function
+    return await run_in_threadpool(
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+        _run_sync_endpoint, function=dependant.call, arguments=values
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/private/tmp/pc/lib/python3.14/site-packages/starlette/concurrency.py", line 34, in run_in_threadpool
+    return await anyio.to_thread.run_sync(func)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/pc/lib/python3.14/site-packages/anyio/to_thread.py", line 65, in run_sync
+    return await get_async_backend().run_sync_in_worker_thread(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        func, args, abandon_on_cancel=abandon_on_cancel, limiter=limiter
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/private/tmp/pc/lib/python3.14/site-packages/anyio/_backends/_asyncio.py", line 2779, in run_sync_in_worker_thread
+    return await future
+           ^^^^^^^^^^^^
+  File "/private/tmp/pc/lib/python3.14/site-packages/anyio/_backends/_asyncio.py", line 1124, in run
+    result = context.run(func, *args)
+  File "/private/tmp/pc/lib/python3.14/site-packages/fastapi/telemetry/_api.py", line 251, in _run_sync_endpoint
+    return function(**arguments)
+  File "/Users/runner/work/clipforge-ios/clipforge-ios/desktop/clipforge/server.py", line 190, in preview
+    return Response(preview_png(look, body.captions), media_type="image/png")
+                    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/runner/work/clipforge-ios/clipforge-ios/desktop/clipforge/preview.py", line 27, in preview_png
+    r = subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", bg, "-vf", f"subtitles={ass.name},scale={pw}:{ph}",
+         "-ss", f"{AT}", "-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "-"],
+        capture_output=True, cwd=tmp)
+  File "/usr/local/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/lib/python3.14/subprocess.py", line 555, in run
+    with Popen(*popenargs, **kwargs) as process:
+         ~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/lib/python3.14/subprocess.py", line 1039, in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                        pass_fds, cwd, env,
+                        ^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+                        gid, gids, uid, umask,
+                        ^^^^^^^^^^^^^^^^^^^^^^
+                        start_new_session, process_group)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/lib/python3.14/subprocess.py", line 1990, in _execute_child
+    raise child_exception_type(errno_num, err_msg, err_filename)
+FileNotFoundError: [Errno 2] No such file or directory: 'ffmpeg'
+INFO:     192.168.64.6:60384 - "GET /api/jobs HTTP/1.1" 200 OK
